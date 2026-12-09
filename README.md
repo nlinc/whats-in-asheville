@@ -81,6 +81,9 @@ When changing app code, bump the release query strings in index.html/app.js and
 the matching cache release and ASSETS list in sw.js.
 # Use reminders in Smart Packer
 
+**Copy list** copies unfinished entries for the current destination. If the
+browser blocks clipboard access, the app shows the same list as selectable text.
+
 On either destination list, **Use in Smart Packer** reviews the unfinished
 reminders and packing needs for that direction. Choose what to share and download
 the reminder file, then import it through **Bring reminders from Asheville** in

@@ -12,7 +12,7 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icons/app-icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="styles.css?v=20261119-weekend">
+    <link rel="stylesheet" href="styles.css?v=20261209-copy">
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to today</a>
@@ -316,6 +316,13 @@
         </div>
       </section>
     </dialog>
+    <dialog id="copyChecklistDialog" class="sheet" aria-labelledby="copyChecklistHeading">
+      <div class="dialog-heading"><h2 id="copyChecklistHeading">Copy packing list</h2></div>
+      <p>Use your browser’s Copy command to copy the selected text.</p>
+      <label class="sr-only" for="copyChecklistText">Packing list text</label>
+      <textarea id="copyChecklistText" rows="6" readonly></textarea>
+      <div class="dialog-actions"><button class="secondary-button" data-close="copyChecklistDialog" type="button">Done</button></div>
+    </dialog>
     <dialog id="weekendDialog" class="sheet" aria-labelledby="weekendHeading">
       <div class="dialog-heading"><h2 id="weekendHeading">Bring these into Smart Packer</h2><button class="close-button" data-close="weekendDialog" type="button" aria-label="Close packing handoff">×</button></div>
       <p id="weekendDestination" class="section-intro"></p>
@@ -349,7 +356,7 @@
     <div id="toast" class="toast hidden" role="status">
       <span id="toastText"></span><button id="toastUndo" type="button" class="hidden">Undo</button>
     </div>
-    <script type="module" src="app.js?v=20261119-weekend"></script>
-    <script type="module" src="pwa.js?v=20261119-weekend"></script>
+    <script type="module" src="app.js?v=20261209-copy"></script>
+    <script type="module" src="pwa.js?v=20261209-copy"></script>
   </body>
 </html>

@@ -1,4 +1,4 @@
-import { firebaseService } from "./firebase-client.js?v=20261119-weekend";
+import { firebaseService } from "./firebase-client.js?v=20261209-copy";
 
 // Keep the original key so the redesign opens existing inventories in place.
 const STORAGE_KEY = "asheville-condo-tracker-v1";
@@ -907,15 +907,27 @@ async function addTask(event) {
   } });
   savedMessage(saved, destination === "morganton" ? `On your take-home list for ${homeName(destination)}.` : "On your next-trip list.");
 }
+function checklistText() {
+  const entries = weekendEntries();
+  if (!entries.length) return "";
+  const lines = entries.map(({ name, action }) => `- [ ] ${action === "check" ? "Check: " : ""}${name}`);
+  return `Bring to ${homeName(listHome())}\n\n${lines.join("\n")}`;
+}
 async function copyChecklist() {
-  const destination = listHome();
-  const tasks = state.tasks.filter((task) => task.homeId === destination && !task.done);
-  const lines = [...(destination === "asheville" ? tripNeeds() : []).filter((item) => !item.packedForTrip).map((item) => `- [ ] ${item.status === "Unknown" ? "Check: " : ""}${item.name}`), ...tasks.map((task) => `- [ ] ${task.type !== "Bring" ? `${task.type}: ` : ""}${task.text}`)];
-  if (!lines.length) { showToast("Nothing left on your packing list."); return; }
-  try { await navigator.clipboard.writeText(`Bring to ${homeName(destination)}
-
-${lines.join("\n")}`); showToast("Packing list copied."); }
-  catch { showToast("Copy wasn’t available. Try from your usual browser."); }
+  const view = activeView;
+  const text = checklistText();
+  if (!text) { showToast("Nothing left on your packing list."); return; }
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast("Packing list copied.");
+  } catch {
+    if (activeView !== view || text !== checklistText() || $("dialog[open]")) return;
+    const field = $("#copyChecklistText");
+    field.value = text;
+    showDialog($("#copyChecklistDialog"));
+    field.focus();
+    field.select();
+  }
 }
 
 // WEEKEND_HANDOFF_START — selected text only; no cross-project account access.
