@@ -45,11 +45,12 @@ for the manual verification loop and deployment guardrails.
 
 Existing local data uses the original storage key. Items and tasks from old
 backups belong to Asheville. New backups include home names and room photos.
-Both homes sync through the same private household document; the two-user access
-rules and last-write-wins model are unchanged. Signed-out changes require an
-explicit choice on sign-in before replacing either list. Local changes remain
-on the device until signed in; photos are compressed locally and uploaded to
-Storage before sharing.
+Both homes sync through one private household document with the same two-user
+access rules. After editing offline or while signed out, reconnect and choose
+which list to keep if the two copies differ. **Use shared list** retrieves the
+latest shared copy. **Use device list** replaces the shared copy only if it
+has stayed unchanged since the prompt opened. If it changed again, review
+the new choice. Photos are compressed locally and uploaded before sharing.
 
 ## Firebase setup
 
@@ -67,7 +68,7 @@ firebase deploy --only firestore:rules,storage,hosting
 Firebase is optional for local use. Shared inventory and cloud photo access need
 sign-in. After one online visit, the service worker caches the app shell for offline
 startup. Inventory saved on that device remains available. Sharing and cloud
-photos need a connection. Reopen online to review and share offline changes.
+photos need a connection. Reconnect to review and share offline changes.
 During sharing, edits keep saving on this device. **Shared & saved** appears
 when the server confirms the current list. If another tab saved a newer list,
 reopen this tab to review it before making more changes.
