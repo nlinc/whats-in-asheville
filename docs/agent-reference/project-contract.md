@@ -111,7 +111,7 @@ Firebase's general `**/.*` pattern does not exclude their contents.
 ## The loop (run before declaring done)
 
 Reserve `PROCESS_TEST_PORT` for the local fixture, then run
-`node scripts/hosting-release.mjs gate` for syntax, shared-list regression
+`node scripts/hosting-release.mjs gate` for syntax, shared-list, inventory search
 and Hosting checks. No browser build or package manager is needed. Also verify
 the applicable manual flows:
 
@@ -153,8 +153,9 @@ the applicable manual flows:
    - **Voice**: verify final transcript is editable before Add, errors/denial,
      unsupported fallback, and abort on navigation/background or typing. Use
      isolated speech mocks; actual microphone/transcription needs a phone check.
-   - **Search/filter**: secondary memory search finds items and room photo notes;
-     check hidden room/home/status filters, no-results feedback, and Clear.
+   - **Search/filter**: secondary memory search finds items and room photo notes
+     regardless of capitalization. Test mixed-case input and preserve the typed heading.
+     Check hidden room/home/status filters, no-results feedback, and Clear.
    - **Import/Export** (Settings): export/import round-trips both homes, room
      photos, and tasks; also import an old items/tasks-only backup. Check import
      cancel and confirm. Invalid backup entries must not replace existing data.

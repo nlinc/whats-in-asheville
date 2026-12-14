@@ -1,4 +1,4 @@
-import { firebaseService } from "./firebase-client.js?v=20261214-sync";
+import { firebaseService } from "./firebase-client.js?v=20261214-room-search";
 
 // Keep the original key so the redesign opens existing inventories in place.
 const STORAGE_KEY = "asheville-condo-tracker-v1";
@@ -633,16 +633,24 @@ function renderRooms() {
     card.append(info); $("#roomOverview").append(card);
   }
 }
-function filteredItems() {
-  const term = $("#searchInput").value.trim().toLocaleLowerCase();
-  const status = $("#statusFilter").value;
-  return state.items.filter((item) => isHere(item) && (activeRoom === "All" || item.room === activeRoom) && (status === "All" || item.status === status) && [item.name, item.room, item.location, item.notes, item.quantity, homeName(item.homeId)].join(" ").toLocaleLowerCase().includes(term));
+function filteredInventory(query, status) {
+  const term = query.trim().toLocaleLowerCase();
+  const matches = fields => fields.join(" ").toLocaleLowerCase().includes(term);
+  const items = state.items.filter(item =>
+    isHere(item) && (activeRoom === "All" || item.room === activeRoom) &&
+    (status === "All" || item.status === status) &&
+    matches([item.name, item.room, item.location, item.notes, item.quantity, homeName(item.homeId)]));
+  // Photo-only rooms also participate in search, without inventing item records.
+  const places = term && status === "All" ? state.places.filter(place =>
+    isHere(place) && (activeRoom === "All" || place.name === activeRoom) &&
+    matches([place.name, place.notes, homeName(place.homeId)])) : [];
+  return { items, places };
 }
 function metaText(item) { return [activeHome === "All" ? homeName(item.homeId) : "", item.room, item.location, item.quantity].filter(Boolean).join(" · "); }
 function renderInventory() {
   renderRooms();
-  const items = filteredItems();
   const term = $("#searchInput").value.trim();
+  const { items, places } = filteredInventory(term, $("#statusFilter").value);
   $("#listHeading").textContent = term ? `Results for “${term}”` : activeRoom !== "All" ? `${activeRoom} · ${homeName(activeHome)}` : activeHome === "All" ? "In both homes" : `In ${homeName(activeHome)}`;
   $("#listEyebrow").textContent = term ? "One less thing to wonder about" : "The little things, remembered";
   $("#resultCount").textContent = `${items.length} ${items.length === 1 ? "item" : "items"}`;
@@ -673,8 +681,6 @@ function renderInventory() {
     card.append(thumb, copy, availability);
     setupSwipe(card, item.id); shell.append(underlay, card); $("#inventoryList").append(shell);
   });
-  // Photo-only rooms also participate in search, without inventing item records.
-  const places = term ? state.places.filter((place) => isHere(place) && (activeRoom === "All" || place.name === activeRoom) && $("#statusFilter").value === "All" && [place.name, place.notes, homeName(place.homeId)].join(" ").toLocaleLowerCase().includes(term)) : [];
   places.forEach((place) => {
     const card = textNode("article", "", "item-card photo-result");
     const thumb = button("▧", "item-thumb", () => openPlace(place.name, place.homeId), `View ${place.name}`);

@@ -50,6 +50,8 @@ Follow root/shared publication authority and the full contract. No commit withou
 
 ## Traps and maintenance
 
+The gate includes `scripts/inventory-search.test.mjs` for case-insensitive item and room photo searches.
+
 The shared-list gate runs `scripts/shared-list.test.mjs` with synthetic client,
 storage and transaction fixtures. After offline edits, review differing lists
 before writing. Bind every write to the reviewed household state, including
