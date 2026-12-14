@@ -17,15 +17,23 @@ function householdFromSnapshot(snapshot) {
     places: data.places,
     items: Array.isArray(data.items) ? data.items : [],
     tasks: Array.isArray(data.tasks) ? data.tasks : [],
-    updatedAt: data.updatedAt || new Date().toISOString()
+    updatedAt: data.updatedAt || ""
   };
+}
+
+// Firestore can reorder map keys. Compare actual list contents, including legacy
+// documents without a revision, instead of trusting a client clock as a lock.
+function fingerprint(list) {
+  return JSON.stringify(list, (_, value) => value && typeof value === "object" && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+    : value);
 }
 
 const service = {
   enabled: hasConfig,
   user: null,
   ready: false,
-  async init({ onStatus, onState }) {
+  async init({ onStatus, onState, onSession }) {
     if (!hasConfig) {
       onStatus({ mode: "local", message: "Saved on this device. Shared lists are not configured." });
       return;
@@ -33,7 +41,7 @@ const service = {
 
     if (navigator.onLine === false) {
       onStatus({ mode: "local", message: "Offline. Your saved inventory is available on this device. Connect to share changes." });
-      window.addEventListener("online", () => service.init({ onStatus, onState }), { once: true });
+      window.addEventListener("online", () => service.init({ onStatus, onState, onSession }), { once: true });
       return;
     }
 
@@ -54,6 +62,7 @@ const service = {
       authModule.onAuthStateChanged(auth, (user) => {
         service.user = user;
         service.ready = false;
+        onSession();
 
         if (unsubscribeState) {
           unsubscribeState();
@@ -71,6 +80,9 @@ const service = {
           service.ready = true;
           onState(householdFromSnapshot(snapshot));
         }, (error) => {
+          if (service.user !== user) return;
+          service.ready = false;
+          onSession();
           onStatus({ mode: "error", message: `Firebase sync error: ${error.message}` });
         });
       });
@@ -89,21 +101,31 @@ const service = {
     const authModule = await import(`https://www.gstatic.com/firebasejs/${sdkVersion}/firebase-auth.js`);
     await authModule.signOut(auth);
   },
-  async saveState(state) {
+  async saveState(state, expected) {
     const user = service.user;
-    if (!docRef || !user || !service.ready) throw new Error("The shared list is still loading. Your changes are saved on this device.");
+    if (!docRef || !user || !service.ready || expected === undefined) throw new Error("The shared list is still loading. Your changes are saved on this device.");
     const firestoreModule = await import(`https://www.gstatic.com/firebasejs/${sdkVersion}/firebase-firestore.js`);
-    if (service.user !== user) throw new Error("Sign-in changed before this list could be shared.");
-    await firestoreModule.setDoc(docRef, {
-      ...state,
-      householdId,
-      updatedAt: new Date().toISOString(),
-      updatedBy: {
-        uid: user.uid,
-        email: user.email || "",
-        name: user.displayName || ""
+    const next = { ...state, updatedAt: new Date().toISOString() };
+    const base = fingerprint(expected);
+    return firestoreModule.runTransaction(db, async transaction => {
+      const current = householdFromSnapshot(await transaction.get(docRef));
+      if (!service.ready || service.user !== user || auth.currentUser !== user) {
+        throw new Error("Sign-in changed before this list could be shared.");
       }
-    }, { merge: true });
+      // A retry must use the same reviewed version. Never rebase a full-list
+      // replacement onto a new partner edit.
+      if (fingerprint(current) !== base) return null;
+      transaction.set(docRef, {
+        ...next,
+        householdId,
+        updatedBy: {
+          uid: user.uid,
+          email: user.email || "",
+          name: user.displayName || ""
+        }
+      }, { merge: true });
+      return next;
+    });
   },
   async readServerState() {
     const firestoreModule = await import(`https://www.gstatic.com/firebasejs/${sdkVersion}/firebase-firestore.js`);

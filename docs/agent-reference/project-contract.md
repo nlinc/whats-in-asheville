@@ -105,13 +105,15 @@ Firebase's general `**/.*` pattern does not exclude their contents.
 - Project notes and Firebase setup: `README.md`
 - Preview image: `asheville-tracker-preview.png` (not deployed — excluded in
   `firebase.json` `ignore`)
-- Tests: none. There is no `package.json`, no test runner, no `node_modules`.
+- Tests use the Node built-in test runner. There is no package manager or browser build.
 - Cloud Functions: none — do not add a `functions/` directory.
 
 ## The loop (run before declaring done)
 
-There is no build, lint, or test command in this repo — don't invent one or add
-a `package.json` just to have "a loop." Verify manually instead:
+Reserve `PROCESS_TEST_PORT` for the local fixture, then run
+`node scripts/hosting-release.mjs gate` for syntax, shared-list regression
+and Hosting checks. No browser build or package manager is needed. Also verify
+the applicable manual flows:
 
 1. Serve the repo root over HTTP (`python3 -m http.server` works fine), then open
    it in a browser. Do not rely on opening `index.html` as a `file://` URL because
@@ -237,9 +239,12 @@ your report which of the flows above you actually exercised.
   `firebase-client.js`). Don't make Firebase a hard dependency for basic
   add/edit/delete.
 - **Simple shared-state model.** Firestore stores the complete home/item/room-photo/task state in
-  one household document, so signed-in changes are last-write-wins. Changes made
-  while signed out are marked locally; on the next sign-in, the user must choose
-  whether to upload that device's list or discard it in favor of the shared list.
+  one household document. A write must compare against the reviewed list in a
+  Firestore transaction, including every retry. Offline or signed-out edits stay
+  on the device until a fresh shared read and an explicit choice if lists differ.
+  Test a fast edit on reconnect, an update during both choices and a concurrent
+  write during commit. Use shared list must read the latest state. Use device
+  list must stop and ask again if the reviewed shared version changed.
   Do not silently overwrite either side or add complex merge machinery without
   an explicit product decision.
 - **Photos**: item and standalone room photos are client-compressed by

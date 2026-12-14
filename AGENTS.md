@@ -37,7 +37,8 @@ Before implementation, QA, diagnosis or release, read the [full current project 
 ## Verification loop
 
 ```sh
-# No automated build/lint/test command.
+node scripts/hosting-release.mjs gate
+# Reserve the browser and PROCESS_TEST_PORT fixture ports beforehand.
 python3 -m http.server 4173 --bind 127.0.0.1
 ```
 
@@ -48,6 +49,12 @@ The full contract names runtime prerequisites, emulator ownership, clean-clone s
 Follow root/shared publication authority and the full contract. No commit without explicit instruction; code approval is not main/merge/deploy permission. Keep focused changes, server/data authorization, secret handling, private history and explicit refresh/recovery intact. This process adoption does not itself publish code or change app behavior.
 
 ## Traps and maintenance
+
+The shared-list gate runs `scripts/shared-list.test.mjs` with synthetic client,
+storage and transaction fixtures. After offline edits, review differing lists
+before writing. Bind every write to the reviewed household state, including
+transaction retries. A new conflict needs a fresh choice. See the project
+contract for connected browser acceptance.
 
 Current device location is a local preference, not a shared inventory/home assignment. Preserve reminders, photos and undo/reload behavior; use the complete manual acceptance checklist.
 

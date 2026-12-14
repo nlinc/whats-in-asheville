@@ -1,4 +1,4 @@
-import { firebaseService } from "./firebase-client.js?v=20261209-copy";
+import { firebaseService } from "./firebase-client.js?v=20261214-sync";
 
 // Keep the original key so the redesign opens existing inventories in place.
 const STORAGE_KEY = "asheville-condo-tracker-v1";
@@ -34,7 +34,10 @@ let photoJob = 0;
 let resolvingRemoteState = false;
 let pendingCloudSaves = 0;
 let cloudSaveQueue = Promise.resolve();
-let sharedStateDuringSave;
+let sharedBase;
+let readTicket = 0;
+let refreshNeeded = false;
+let sharedChanged = false;
 let toastTimer;
 let undoAction = null;
 
@@ -269,10 +272,17 @@ async function saveState({ importingBackup = false, onSavedLocally } = {}) {
   onSavedLocally?.();
   render();
   if (navigator.onLine === false) {
-    updateSyncStatus({ mode: "local", message: "Offline. Changes are saved on this device. Reopen when connected to review and share them." });
-    return true;
+    invalidateSharedBase();
+    updateSyncStatus({ mode: "local", message: "Offline. Changes are saved on this device. Reconnect to review and share them." });
+    return !firebaseService.user;
   }
   if (!firebaseService.user) return true;
+  // An earlier online session is not permission to upload an offline list.
+  // A signed-in edit stays durable while its shared version is being checked.
+  if (resolvingRemoteState || sharedBase?.user !== firebaseService.user) {
+    void refreshSharedState();
+    return false;
+  }
   return saveCloudState();
 }
 function saveCloudState() {
@@ -280,26 +290,19 @@ function saveCloudState() {
   const user = firebaseService.user;
   pendingCloudSaves++;
   updateSyncStatus({ mode: "saving", message: "Saving your changes to the shared list…" });
-  const next = cloudSaveQueue.then(() => writeCloudState(user)).then(saved => {
+  const next = cloudSaveQueue.then(() => writeCloudState(user)).finally(() => {
     pendingCloudSaves--;
-    if (pendingCloudSaves === 0) {
-      const buffered = sharedStateDuringSave;
-      sharedStateDuringSave = undefined;
-      // A different update received while saving might be older than the write.
-      // Re-read the server once before deciding whether to apply it.
-      if (saved && buffered !== undefined && (!buffered || listContents(buffered) !== listContents(durableState))) {
-        void refreshSharedState(user, durableRaw);
-      }
-    }
-    return saved;
+    drainRefresh();
   });
   cloudSaveQueue = next;
   return next;
 }
 async function writeCloudState(user) {
+  const base = sharedBase;
   try {
-    if (!user || user !== firebaseService.user || !firebaseService.ready || !deviceListIsCurrent()) return false;
+    if (!user || user !== firebaseService.user || user !== base?.user || !firebaseService.ready || !deviceListIsCurrent()) return false;
     if (navigator.onLine === false) {
+      invalidateSharedBase();
       updateSyncStatus({ mode: "local", message: "Offline. Changes are saved on this device." });
       return false;
     }
@@ -316,22 +319,34 @@ async function writeCloudState(user) {
         convertedPhotos = true;
       }
     }
-    if (user !== firebaseService.user || !deviceListIsCurrent() || sentRaw !== durableRaw) return false;
+    if (base !== sharedBase || user !== firebaseService.user || !deviceListIsCurrent() || sentRaw !== durableRaw) return false;
     if (convertedPhotos) {
       storeDeviceState(candidate);
       state = candidate;
       sentRaw = durableRaw;
       render();
     }
-    await firebaseService.saveState(candidate);
-    if (user !== firebaseService.user || !deviceListIsCurrent() || sentRaw !== durableRaw || pendingCloudSaves > 1) {
+    const committed = await firebaseService.saveState(candidate, base.remote);
+    if (base !== sharedBase || user !== firebaseService.user) return false;
+    if (!committed) {
+      // A different list won the transaction. Stop queued writes until the
+      // user has seen a fresh choice for the current local and shared lists.
+      invalidateSharedBase();
+      sharedChanged = true;
+      refreshNeeded = true;
+      return false;
+    }
+    sharedBase = { user, remote: committed };
+    if (!deviceListIsCurrent() || sentRaw !== durableRaw || pendingCloudSaves > 1) {
       return false;
     }
     markShared();
+    sharedChanged = false;
     updateSyncStatus({ mode: "cloud", message: "Your changes are shared and saved." });
     return true;
   } catch (error) {
-    if (user === firebaseService.user && pendingCloudSaves === 1 && deviceListIsCurrent()) {
+    if (base === sharedBase) invalidateSharedBase();
+    if (user === firebaseService.user && deviceListIsCurrent()) {
       updateSyncStatus({ mode: "error", message: `Saved on this device. Sharing needs attention: ${error.message}` });
     }
     return false;
@@ -358,58 +373,106 @@ function updateSyncStatus(status) {
 function listContents({ homes, items, tasks, places }) {
   return JSON.stringify({ homes, items, tasks, places });
 }
-async function refreshSharedState(user, raw) {
+function listSummary(label, list, other) {
+  const count = list.tasks.length;
+  const otherTasks = new Map(other.tasks.map(task => [task.id, task]));
+  const example = list.tasks.find(task => {
+    const match = otherTasks.get(task.id);
+    return !match || match.text !== task.text || match.homeId !== task.homeId;
+  });
+  const preview = example ? `, including “${example.text.length > 40 ? example.text.slice(0, 39) + "…" : example.text}”` : "";
+  return `${label} has ${count} reminder${count === 1 ? "" : "s"}${preview}.`;
+}
+function invalidateSharedBase() {
+  sharedBase = undefined;
+  readTicket++;
+}
+function drainRefresh() {
+  if (refreshNeeded && !pendingCloudSaves && !resolvingRemoteState) void refreshSharedState();
+}
+async function refreshSharedState() {
+  refreshNeeded = true;
+  if (pendingCloudSaves || resolvingRemoteState) return;
+  refreshNeeded = false;
+  const user = firebaseService.user;
+  if (!user || !firebaseService.ready || navigator.onLine === false) return;
+  const ticket = ++readTicket;
   try {
     const latest = await firebaseService.readServerState();
-    if (!pendingCloudSaves && user === firebaseService.user && raw === durableRaw) await acceptSharedState(latest);
-  } catch { /* The listener can still deliver later server updates. */ }
+    // A later listener event or another session takes precedence over this read.
+    if (ticket === readTicket && user === firebaseService.user) await acceptSharedState(latest);
+  } catch {
+    if (ticket !== readTicket || user !== firebaseService.user) return;
+    invalidateSharedBase();
+    updateSyncStatus({ mode: "error", message: "Could not check the shared list. Your device list is safe. Reopen when connected." });
+  }
 }
 async function acceptSharedState(rawRemote) {
-  if (pendingCloudSaves) {
-    sharedStateDuringSave = rawRemote;
+  readTicket++;
+  if (pendingCloudSaves || resolvingRemoteState) {
+    // Snapshots can arrive out of order relative to a transaction or decision.
+    // Re-read once the operation settles instead of applying an older snapshot.
+    refreshNeeded = true;
     return;
   }
-  if (resolvingRemoteState || loadFailure || !deviceListIsCurrent()) return;
+  const user = firebaseService.user;
+  if (!user || !firebaseService.ready || navigator.onLine === false || loadFailure || !deviceListIsCurrent()) return;
+  invalidateSharedBase();
   if (!rawRemote) {
+    sharedBase = { user, remote: null };
     if (state.items.length || state.tasks.length || state.places.length || hasLocalChanges()) await saveCloudState();
     else updateSyncStatus({ mode: "cloud", message: "Your shared list is up to date." });
     return;
   }
-  let remote;
-  try { remote = normalizeState(rawRemote); } catch (error) {
-    updateSyncStatus({ mode: "error", message: `Could not read the shared list: ${error.message}` });
-    return;
-  }
-  const differs = listContents(durableState) !== listContents(remote);
-  if (hasLocalChanges() && differs) {
-    const user = firebaseService.user;
-    resolvingRemoteState = true;
-    try {
-      const useLocal = await confirmAction({ title: "Which list should you both use?", message: "This device has changes that are not shared yet. Using the device list replaces the shared list. Using the shared list discards this device’s changes. Choose before either list is replaced.", accept: "Use device list", cancel: "Use shared list", requireChoice: true });
-      if (user !== firebaseService.user || !deviceListIsCurrent()) return;
+  try {
+    let remote = normalizeState(rawRemote);
+    if (hasLocalChanges() && listContents(durableState) !== listContents(remote)) {
+      resolvingRemoteState = true;
+      const reviewed = durableRaw;
+      const useLocal = await confirmAction({
+        title: sharedChanged ? "The shared list changed again" : "Which list should you both use?",
+        message: [
+          listSummary("This device", durableState, remote),
+          listSummary("The shared list", remote, durableState),
+          "Choose which list to keep. It will replace the other list, including inventory and photos."
+        ].join(" "),
+        accept: "Use device list", cancel: "Use shared list", requireChoice: true
+      });
+      const stillCurrent = () => user === firebaseService.user && firebaseService.ready && navigator.onLine !== false && reviewed === durableRaw && deviceListIsCurrent();
+      if (!stillCurrent()) return;
       if (useLocal) {
+        sharedBase = { user, remote: rawRemote };
         await saveCloudState();
         return;
       }
-    } finally {
-      resolvingRemoteState = false;
+      // Apply the current shared list, never the one captured when the dialog
+      // opened. If another local edit arrived, ask again before discarding it.
+      refreshNeeded = false;
+      rawRemote = await firebaseService.readServerState();
+      if (!stillCurrent()) return;
+      if (!rawRemote) throw new Error("The shared list is no longer available.");
+      remote = normalizeState(rawRemote);
     }
-  }
-  try {
-    if (!deviceListIsCurrent()) return;
-    if (differs) {
+    if (listContents(durableState) !== listContents(remote)) {
       storeDeviceState(remote);
       state = remote;
       render();
     }
     markShared();
+    sharedChanged = false;
+    sharedBase = { user, remote: rawRemote };
     updateSyncStatus({ mode: "cloud", message: "Your shared list is up to date." });
   } catch {
-    updateSyncStatus({ mode: "error", message: "Could not store the shared list on this device. Free some storage and reload." });
+    if (user === firebaseService.user) updateSyncStatus({ mode: "error", message: "Could not open the shared list. Check your connection and device storage, then reopen." });
+  } finally {
+    resolvingRemoteState = false;
+    drainRefresh();
   }
 }
 function startFirebase() {
-  firebaseService.init({ onStatus: updateSyncStatus, onState: acceptSharedState });
+  window.addEventListener("offline", invalidateSharedBase);
+  window.addEventListener("online", refreshSharedState);
+  firebaseService.init({ onStatus: updateSyncStatus, onState: acceptSharedState, onSession: invalidateSharedBase });
 }
 function fillHomeSelect(select, selected) {
   select.replaceChildren(...state.homes.map((home) => new Option(home.name, home.id)));
