@@ -1,4 +1,4 @@
-import { firebaseService } from "./firebase-client.js?v=20261215-arrival-review";
+import { firebaseService } from "./firebase-client.js?v=20261215-arrival-focus";
 
 // Keep the original key so the redesign opens existing inventories in place.
 const STORAGE_KEY = "asheville-condo-tracker-v1";
@@ -40,6 +40,7 @@ let refreshNeeded = false;
 let sharedChanged = false;
 let toastTimer;
 let undoAction = null;
+let arrivalUndo = null;
 
 function id() { return `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
 function textNode(tag, text, className = "") {
@@ -372,13 +373,67 @@ async function writeCloudState(user) {
     return false;
   }
 }
-function showToast(message, undo = null) {
+function setArrivalTarget(target) {
+  if (!arrivalUndo) return;
+  arrivalUndo.target?.removeAttribute("aria-keyshortcuts");
+  arrivalUndo.target = target;
+  if (arrivalUndo.ready) target?.setAttribute("aria-keyshortcuts", "Control+Z Meta+Z");
+}
+function discardArrival() {
+  setArrivalTarget(null);
+  if (arrivalUndo?.ready) {
+    undoAction = null;
+    $("#toast").classList.add("hidden");
+  }
+  arrivalUndo = null;
+}
+function beginArrival({ id, status, checkedAt }) {
+  // A later edit can land while the previous save is still in flight.
+  discardArrival();
+  arrivalUndo = { id, status, checkedAt, target: null, ready: false };
+  return arrivalUndo;
+}
+function arrivalShortcut(event) {
+  // Only the keyboard landing point owns this shortcut. In particular, never
+  // intercept an input's native Undo or an action on the next item's buttons.
+  if (!arrivalUndo?.ready || !undoAction || activeView !== "trip" || !arrivalUndo.target ||
+      event.target !== arrivalUndo.target || document.activeElement !== event.target ||
+      event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.shiftKey ||
+      event.ctrlKey === event.metaKey || event.key.toLowerCase() !== "z") return;
+  event.preventDefault();
+  useUndo(true);
+}
+function useUndo(keyboard) {
+  const action = undoAction;
+  if (!action) return;
+  const arrival = arrivalUndo;
+  setArrivalTarget(null);
+  undoAction = null;
+  arrivalUndo = null;
+  const result = action();
+  // The local change renders synchronously. Never refocus on a later network reply.
+  if (keyboard && arrival?.ready && activeView === "trip") {
+    const restored = [...$("#arrivalList").children].find(row => row.dataset.itemId === arrival.id);
+    if (restored) focusArrival(restored);
+  }
+  return result;
+}
+function showToast(message, undo = null, arrival = null) {
+  if (arrival && arrival !== arrivalUndo) return;
   clearTimeout(toastTimer);
+  if (arrival) {
+    arrival.ready = true;
+    setArrivalTarget(arrival.target);
+  } else discardArrival();
   $("#toastText").textContent = message;
   undoAction = undo;
   $("#toastUndo").classList.toggle("hidden", !undo);
   $("#toast").classList.remove("hidden");
-  toastTimer = window.setTimeout(() => { $("#toast").classList.add("hidden"); undoAction = null; }, undo ? 9000 : 5000);
+  toastTimer = window.setTimeout(() => {
+    $("#toast").classList.add("hidden");
+    undoAction = null;
+    if (arrivalUndo === arrival) discardArrival();
+  }, undo ? 9000 : 5000);
 }
 function savedMessage(saved, message) { if (saved !== null) showToast(saved ? message : "Saved on this device. Check sharing in settings."); }
 function updateSyncStatus(status) {
@@ -891,7 +946,7 @@ function setupSwipe(card, itemId) {
   card.addEventListener("pointercancel", reset);
   card.addEventListener("click", (event) => { if (suppressClick) { event.preventDefault(); event.stopPropagation(); suppressClick = false; } }, true);
 }
-async function updateStatus(itemId, status) {
+async function updateStatus(itemId, status, { fromArrival = false } = {}) {
   const item = state.items.find((entry) => entry.id === itemId);
   if (!item || status === item.status) return;
   const previous = item.status;
@@ -899,12 +954,13 @@ async function updateStatus(itemId, status) {
   const previousChecked = item.checkedAt;
   const checkedAt = new Date().toISOString();
   item.status = status; item.packedForTrip = false; item.checkedAt = checkedAt; item.updatedAt = checkedAt;
+  const arrival = fromArrival ? beginArrival(item) : null;
   const saved = await saveState();
   if (saved === null) return;
   showToast(saved ? `${item.name}: ${statuses[status].toLowerCase()}` : "Saved on this device. Check sharing in settings.", async () => {
     const current = state.items.find((entry) => entry.id === itemId);
     if (current && current.status === status && current.checkedAt === checkedAt) { current.status = previous; current.packedForTrip = previousPacked; current.checkedAt = previousChecked; current.updatedAt = new Date().toISOString(); savedMessage(await saveState(), "Undone."); }
-  });
+  }, arrival);
 }
 function clearFilters() { activeRoom = "All"; $("#searchInput").value = ""; $("#statusFilter").value = "All"; renderInventory(); rememberNavigation(); }
 function listHome() { return activeView === "return" ? "morganton" : "asheville"; }
@@ -1088,9 +1144,10 @@ function openLightbox(entry) {
 }
 // Reminder destinations keep the two directions separate. Packing never claims arrival.
 function tripNeeds() { return state.items.filter((item) => item.homeId === "asheville" && item.status !== "In stock"); }
-async function setPacked(entry, isItem, done) {
+async function setPacked(entry, isItem, done, { fromArrival = false } = {}) {
   if (isItem) entry.packedForTrip = done; else entry.done = done;
   const { status, checkedAt } = entry;
+  const arrival = fromArrival ? beginArrival(entry) : null;
   const saved = await saveState();
   if (!isItem || done || saved === null) {
     savedMessage(saved, done ? "Checked off. Saved inventory is unchanged." : "Back on your list.");
@@ -1099,7 +1156,7 @@ async function setPacked(entry, isItem, done) {
   showToast(saved ? "Back on your packing list." : "Saved on this device. Check sharing in settings.", async () => {
     const current = state.items.find(item => item.id === entry.id);
     if (current && current.status === status && current.checkedAt === checkedAt && !current.packedForTrip) await setPacked(current, true, true);
-  });
+  }, arrival);
 }
 function reminderRow(entry, isItem = false) {
   const done = isItem ? entry.packedForTrip : entry.done;
@@ -1125,10 +1182,28 @@ function reminderRow(entry, isItem = false) {
   }, `Remove reminder: ${entry.text}`));
   return row;
 }
+function focusArrival(row) {
+  const panel = $("#arrivalCheck");
+  if (panel.classList.contains("hidden")) $("#taskForm").focus();
+  else if (panel.open && row) row.focus();
+  else $("#arrivalSummary").focus();
+}
+
 // Packing persists across trips. Offer an explicit stock update or a return
 // to the pending list without guessing whether the item made it there.
 function renderArrivals(items) {
+  // Another household edit may already have restored or superseded this item.
+  if (arrivalUndo) {
+    const { id, status, checkedAt } = arrivalUndo;
+    const item = state.items.find(entry => entry.id === id);
+    if (!item || item.packedForTrip || item.status !== status || item.checkedAt !== checkedAt) discardArrival();
+  }
   const panel = $("#arrivalCheck");
+  const list = $("#arrivalList");
+  const focused = document.activeElement;
+  const keyboard = focused?.matches(":focus-visible");
+  const previous = keyboard && focused.closest(".arrival-row");
+  const oldRows = previous ? [...list.children] : [];
   const atCondo = currentLocation === "asheville";
   panel.classList.toggle("hidden", !items.length);
   if (panel.dataset.location !== currentLocation) {
@@ -1138,16 +1213,41 @@ function renderArrivals(items) {
   $("#arrivalCount").textContent = `Confirm arrival (${items.length})`;
   $("#arrivalPreview").textContent = items.length
     ? items[0].name + (items.length > 1 ? ` + ${items.length - 1} more` : "") : "";
-  $("#arrivalList").replaceChildren(...items.map(item => {
+  list.replaceChildren(...items.map(item => {
     const row = textNode("div", "", "arrival-row");
+    row.dataset.itemId = item.id;
+    row.tabIndex = -1;
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", `${item.name} · ${item.room}`);
     const copy = textNode("span", "", "packing-copy");
     copy.append(textNode("span", item.name), textNode("small", item.room));
     const confirm = atCondo ? "Here now" : `At ${homeName("asheville")}`;
     row.append(copy,
-      button("Pack again", "secondary-button", () => setPacked(item, true, false), `Pack again: ${item.name}`),
-      button(confirm, "primary-button", () => updateStatus(item.id, "In stock"), `${confirm}: ${item.name}`));
+      button("Pack again", "secondary-button", () => setPacked(item, true, false, { fromArrival: true }), `Pack again: ${item.name}`),
+      button(confirm, "primary-button", () => updateStatus(item.id, "In stock", { fromArrival: true }), `${confirm}: ${item.name}`));
     return row;
   }));
+
+  // Repair only keyboard focus lost during this render. Group focus gives
+  // the item context before Tab reaches its first action.
+  if (!keyboard || activeView !== "trip") return;
+  if (!items.length && focused === $("#arrivalSummary")) return focusArrival(null);
+  if (!previous) return;
+  const rows = new Map([...list.children].map(row => [row.dataset.itemId, row]));
+  const same = rows.get(previous.dataset.itemId);
+  if (same && panel.open) {
+    const child = [...previous.children].indexOf(focused);
+    if (arrivalUndo?.target === previous) setArrivalTarget(same);
+    (same.children[child] || same).focus({ preventScroll: true });
+    return;
+  }
+  if (arrivalUndo?.target === previous) setArrivalTarget(null);
+  const index = oldRows.indexOf(previous);
+  const neighbors = [...oldRows.slice(index + 1), ...oldRows.slice(0, index).reverse()];
+  focusArrival(neighbors.map(row => rows.get(row.dataset.itemId)).find(Boolean));
+  if (arrivalUndo && !arrivalUndo.ready && previous.dataset.itemId === arrivalUndo.id) {
+    setArrivalTarget(document.activeElement);
+  }
 }
 
 function renderTasks() {
@@ -1386,7 +1486,8 @@ function setup() {
   $("#signInButton").addEventListener("click", async () => { try { await firebaseService.signIn(); } catch (error) { updateSyncStatus({ mode: "error", message: `Could not sign in: ${error.message}` }); } });
   $("#signOutButton").addEventListener("click", async () => { try { await firebaseService.signOut(); } catch (error) { showToast(`Could not sign out: ${error.message}`); } });
   $("#lightboxClose").addEventListener("click", () => closeDialog($("#lightbox")));
-  $("#toastUndo").addEventListener("click", () => { const action = undoAction; undoAction = null; if (action) action(); });
+  $("#tripView").addEventListener("keydown", arrivalShortcut);
+  $("#toastUndo").addEventListener("click", event => useUndo(event.detail === 0 && document.activeElement === $("#toastUndo")));
   render(); switchView("trip", false); setupNavigation(); startFirebase();
 }
 setup();

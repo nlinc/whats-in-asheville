@@ -12,7 +12,7 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icons/app-icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="styles.css?v=20261215-arrival-review">
+    <link rel="stylesheet" href="styles.css?v=20261215-arrival-focus">
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to today</a>
@@ -127,10 +127,10 @@
         </section>
         <section id="tripView" class="view active" aria-label="Packing and next time">
           <details id="arrivalCheck" class="arrival-check hidden">
-            <summary><span id="arrivalCount"></span><span id="arrivalPreview"></span></summary>
+            <summary id="arrivalSummary"><span id="arrivalCount"></span><span id="arrivalPreview"></span></summary>
             <div id="arrivalList"></div>
           </details>
-          <form id="taskForm" class="capture-form">
+          <form id="taskForm" class="capture-form" tabindex="-1" aria-labelledby="captureLabel">
             <label id="captureLabel" for="taskText">What needs to go in the car?</label>
             <div class="capture-input">
               <input id="taskText" type="text" placeholder="Coffee, chargers, hiking boots…" required maxlength="500" autocomplete="off" enterkeyhint="done">
@@ -359,9 +359,9 @@
     </dialog>
     <div id="refreshStatus" class="toast hidden" role="status"></div>
     <div id="toast" class="toast hidden" role="status">
-      <span id="toastText"></span><button id="toastUndo" type="button" class="hidden">Undo</button>
+      <span id="toastText"></span><button id="toastUndo" type="button" class="hidden">Undo<span id="arrivalKeys"> Ctrl/⌘+Z</span></button>
     </div>
-    <script type="module" src="app.js?v=20261215-arrival-review"></script>
-    <script type="module" src="pwa.js?v=20261215-arrival-review"></script>
+    <script type="module" src="app.js?v=20261215-arrival-focus"></script>
+    <script type="module" src="pwa.js?v=20261215-arrival-focus"></script>
   </body>
 </html>

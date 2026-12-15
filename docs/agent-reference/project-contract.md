@@ -150,7 +150,12 @@ the applicable manual flows:
      explicitly updates it after arrival. Confirm arrival must show per-item
      choices on arrival and after returning home. Test Pack again, confirmation
      from both locations, Undo, reload, pending/export counts and separate
-     take-home entries. Completed reminders must survive reload
+     take-home entries. Check keyboard focus after a middle and last action,
+     the final remaining item, Undo, collapse and partner edits. Preserve the
+     next surviving item or a nearby fallback without taking focus from drafts.
+     From that landing point, Ctrl+Z or Command+Z uses the same timed Undo.
+     Verify expiry, a second action, a delayed save and native input Undo.
+     Completed reminders must survive reload
      and location switches; a repeated completed reminder reopens without duplicates.
    - **Upkeep**: exercise all Leaving Asheville checkpoint paths. Took home adds
      an inventory need; Here now removes it. The departure Morganton shortcut
