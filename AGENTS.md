@@ -50,13 +50,19 @@ Follow root/shared publication authority and the full contract. No commit withou
 
 ## Traps and maintenance
 
+The gate includes `scripts/arrival.test.mjs` for per-item arrival, repacking,
+Undo and reload. Keep unconfirmed inventory out of pending exports and
+completed reminders. Use the same saved packing flag across trips.
+
 The gate includes `scripts/inventory-search.test.mjs` for case-insensitive item and room photo searches.
 
 The shared-list gate runs `scripts/shared-list.test.mjs` with synthetic client,
 storage and transaction fixtures. After offline edits, review differing lists
 before writing. Bind every write to the reviewed household state, including
-transaction retries. A new conflict needs a fresh choice. See the project
-contract for connected browser acceptance.
+transaction retries. A new conflict needs a fresh choice. Keep the explicit
+per-entry review for items and reminders, including omissions, and the two
+whole-list options. Never infer deletions or apply a selection to newer data.
+See the project contract for connected browser acceptance.
 
 Current device location is a local preference, not a shared inventory/home assignment. Preserve reminders, photos and undo/reload behavior; use the complete manual acceptance checklist.
 

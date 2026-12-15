@@ -9,8 +9,12 @@ and what needs to go in the car next time.
   field for review; speech availability depends on the browser and may need an
   online browser speech service. No audio is stored by this app. Phone keyboard
   dictation is also available as a fallback.
-- Check things off as you pack. **Packed & done** keeps them available to uncheck.
-  Checking a box never changes what is saved as already in Asheville.
+- Check things off as you pack. **Packed & done** keeps completed reminders.
+  **Confirm arrival** keeps packed inventory separate until you decide. It opens
+  in Asheville. Tap **Here now** to confirm stock or **Pack again** to return
+  an item to the list. Back home, expand the same section to confirm an item
+  is **At Asheville** or pack it again. Both actions offer Undo. Checking a
+  box or changing location alone never marks anything in stock.
 - **To Morganton** keeps a separate checklist for things returning to Morganton.
   Add with the same quick field or Speak; check off as they go in the car. It
   preserves existing Morganton reminders and never moves inventory on its own.
@@ -47,7 +51,13 @@ Existing local data uses the original storage key. Items and tasks from old
 backups belong to Asheville. New backups include home names and room photos.
 Both homes sync through one private household document with the same two-user
 access rules. After editing offline or while signed out, reconnect and choose
-which list to keep if the two copies differ. **Use shared list** retrieves the
+what to keep if the two copies differ. For items and reminders, compare
+the two versions of each changed entry and pick one per row. **Save choices**
+applies those versions together. Choosing the side marked **Omit** removes
+that entry from both copies. No choices are preselected. Changes involving
+homes, rooms, photos or details that cannot be compared require a whole list.
+
+You can also replace one whole copy. **Use shared list** retrieves the
 latest shared copy. **Use device list** replaces the shared copy only if it
 has stayed unchanged since the prompt opened. If it changed again, review
 the new choice. Photos are compressed locally and uploaded before sharing.

@@ -101,7 +101,7 @@ const service = {
     const authModule = await import(`https://www.gstatic.com/firebasejs/${sdkVersion}/firebase-auth.js`);
     await authModule.signOut(auth);
   },
-  async saveState(state, expected) {
+  async saveState(state, expected, stillCurrent = () => true) {
     const user = service.user;
     if (!docRef || !user || !service.ready || expected === undefined) throw new Error("The shared list is still loading. Your changes are saved on this device.");
     const firestoreModule = await import(`https://www.gstatic.com/firebasejs/${sdkVersion}/firebase-firestore.js`);
@@ -114,7 +114,7 @@ const service = {
       }
       // A retry must use the same reviewed version. Never rebase a full-list
       // replacement onto a new partner edit.
-      if (fingerprint(current) !== base) return null;
+      if (!stillCurrent() || fingerprint(current) !== base) return null;
       transaction.set(docRef, {
         ...next,
         householdId,
