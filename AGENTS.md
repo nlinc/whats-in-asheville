@@ -51,7 +51,8 @@ Follow root/shared publication authority and the full contract. No commit withou
 ## Traps and maintenance
 
 The gate includes `scripts/arrival.test.mjs` for per-item arrival, repacking,
-Undo and reload. Keep unconfirmed inventory out of pending exports and
+Undo, keyboard focus and reload. Rerenders must leave unrelated input alone.
+Keep unconfirmed inventory out of pending exports and
 completed reminders. Use the same saved packing flag across trips.
 
 The gate includes `scripts/inventory-search.test.mjs` for case-insensitive item and room photo searches.

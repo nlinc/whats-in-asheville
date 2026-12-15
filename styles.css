@@ -2211,3 +2211,10 @@ summary>span,.optional {
   .arrival-row .packing-copy small { margin-left: 8px; }
   .arrival-row button { padding: 8px 4px; }
 }
+.arrival-row:focus-visible, #taskForm:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}
+.arrival-row, #taskForm { scroll-margin-block: 100px; }
+#arrivalKeys { display: none; white-space: nowrap; font-weight: 400; }
+body:has(#tripView [aria-keyshortcuts]:focus) #arrivalKeys { display: block; }
