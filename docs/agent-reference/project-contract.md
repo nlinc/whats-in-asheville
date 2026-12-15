@@ -55,7 +55,11 @@ Firebase's general `**/.*` pattern does not exclude their contents.
   Items additionally retain `packedForTrip` and `checkedAt`; room photos retain
   `photoUpdatedAt` and `checkedAt`. Old data defaults these safely. A packing check
   never changes inventory status. Only an explicit inventory update / Here now
-  changes what is present. Completed reminders persist and can be unchecked;
+  changes what is present. Packed needs stay in Confirm arrival across trips
+  until confirmed or returned to pending. This section opens in Asheville
+  and names the first outstanding item when collapsed at home. Neither the
+  pending count nor the copy/export handoff includes packed needs.
+  Completed reminders persist and can be unchecked;
   switching locations never clears or resets them. To Morganton uses existing tasks
   with `homeId: morganton`; Next time/packing uses `homeId: asheville`. Neither
   direction moves inventory automatically. Draft text stays separate between the
@@ -143,7 +147,10 @@ the applicable manual flows:
      Text entered next survives the earlier sharing result, list switches and
      Back. A failed local write keeps the submitted draft for retry.
      Check a low/out inventory need and confirm its status is unchanged. Here now
-     explicitly updates it after arrival. Completed reminders must survive reload
+     explicitly updates it after arrival. Confirm arrival must show per-item
+     choices on arrival and after returning home. Test Pack again, confirmation
+     from both locations, Undo, reload, pending/export counts and separate
+     take-home entries. Completed reminders must survive reload
      and location switches; a repeated completed reminder reopens without duplicates.
    - **Upkeep**: exercise all Leaving Asheville checkpoint paths. Took home adds
      an inventory need; Here now removes it. The departure Morganton shortcut
@@ -166,7 +173,11 @@ the applicable manual flows:
      separately from connection/save status. Check both users and signed-out/local
      states; the household label does not imply both users are currently online. If
      the device has signed-out changes, verify the explicit local-versus-shared
-     choice before either list is replaced.
+     choice before either list is replaced. For independent changes to items
+     or reminders, compare both values, select a side per entry and Save choices.
+     Verify both changes survive reload, omission is explicit, and a concurrent
+     edit forces review again. Check keyboard and narrow-screen access, whole-list
+     fallback and the unchanged device location.
    - **Mobile viewport**: check 390px and 320px widths plus desktop. Search must
      be easy to reach in the memory view; dialogs must fit and swipe must not block vertical
      scrolling. This app is used from a phone while packing.
@@ -246,6 +257,11 @@ your report which of the flows above you actually exercised.
   Test a fast edit on reconnect, an update during both choices and a concurrent
   write during commit. Use shared list must read the latest state. Use device
   list must stop and ask again if the reviewed shared version changed.
+  Save choices selects one complete record per difference by collection and ID,
+  including explicit absence. Never choose defaults, combine fields within
+  an item, or stage over the device copy before success. Guard the reviewed
+  device revision on transaction retry and before applying the result. Keep
+  both whole-list options for home, room, photo and uncomparable changes.
   Do not silently overwrite either side or add complex merge machinery without
   an explicit product decision.
 - **Photos**: item and standalone room photos are client-compressed by

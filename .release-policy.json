@@ -77,7 +77,8 @@
       "--test",
       "scripts/hosting-release.test.mjs",
       "scripts/shared-list.test.mjs",
-      "scripts/inventory-search.test.mjs"
+      "scripts/inventory-search.test.mjs",
+      "scripts/arrival.test.mjs"
     ]
   ]
 }

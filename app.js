@@ -1,4 +1,4 @@
-import { firebaseService } from "./firebase-client.js?v=20261214-room-search";
+import { firebaseService } from "./firebase-client.js?v=20261215-arrival-review";
 
 // Keep the original key so the redesign opens existing inventories in place.
 const STORAGE_KEY = "asheville-condo-tracker-v1";
@@ -154,7 +154,7 @@ function setupNavigation() {
 }
 
 let confirmationQueue = Promise.resolve();
-function confirmAction({ title, message, accept = "Continue", cancel = "Keep it", requireChoice = false }) {
+function confirmAction({ title, message, accept = "Continue", cancel = "Keep it", requireChoice = false, review }) {
   const next = confirmationQueue.then(() => new Promise((resolve) => {
     const dialog = $("#confirmationDialog");
     dialog.dataset.requireChoice = String(requireChoice);
@@ -162,14 +162,34 @@ function confirmAction({ title, message, accept = "Continue", cancel = "Keep it"
     $("#confirmationMessage").textContent = message;
     $("#confirmationAccept").textContent = accept;
     $("#confirmationCancel").textContent = cancel;
-    let answer = false;
-    const close = () => { dialog.removeEventListener("cancel", onCancel); dialog.removeEventListener("close", close); $("#confirmationAccept").onclick = null; $("#confirmationCancel").onclick = null; delete dialog.dataset.requireChoice; resolve(answer); };
+    let answer = requireChoice ? null : false;
+    let closing = false;
+    const finish = value => {
+      if (closing) return;
+      closing = true;
+      answer = value;
+      closeDialog(dialog);
+    };
+    renderReview(review, finish);
+    const close = () => {
+      dialog.removeEventListener("cancel", onCancel);
+      dialog.removeEventListener("close", close);
+      $("#confirmationAccept").onclick = null;
+      $("#confirmationCancel").onclick = null;
+      $("#listReview").replaceChildren();
+      delete dialog.dataset.requireChoice;
+      resolve(answer);
+    };
     const onCancel = (event) => { if (requireChoice) event.preventDefault(); };
-    $("#confirmationAccept").onclick = () => { answer = true; closeDialog(dialog); };
-    $("#confirmationCancel").onclick = () => closeDialog(dialog);
+    $("#confirmationAccept").onclick = () => finish(true);
+    $("#confirmationCancel").onclick = () => finish(false);
     dialog.addEventListener("cancel", onCancel);
     dialog.addEventListener("close", close);
     showDialog(dialog);
+    if (review) {
+      $("#confirmationTitle").focus();
+      dialog.scrollTop = 0;
+    }
   }));
   confirmationQueue = next.catch(() => {});
   return next;
@@ -371,17 +391,147 @@ function updateSyncStatus(status) {
   $("#signOutButton").classList.toggle("hidden", !firebaseService.user);
 }
 function listContents({ homes, items, tasks, places }) {
-  return JSON.stringify({ homes, items, tasks, places });
+  // Firestore may return object keys in a different order.
+  return JSON.stringify({ homes, items, tasks, places }, (_, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
 }
-function listSummary(label, list, other) {
-  const count = list.tasks.length;
-  const otherTasks = new Map(other.tasks.map(task => [task.id, task]));
-  const example = list.tasks.find(task => {
-    const match = otherTasks.get(task.id);
-    return !match || match.text !== task.text || match.homeId !== task.homeId;
+// There is no common ancestor on disk. A missing entry could be either an
+// addition or a deletion. Never infer intent from timestamps or absence.
+function describeEntry(kind, entry, other, list) {
+  if (!entry) return "Not here · Omit from both lists";
+  if (kind === "homes") return entry.name;
+  const home = list.homes.find(h => h.id === entry.homeId)?.name;
+  const details = [];
+  if (kind === "tasks") {
+    if (other && other.text !== entry.text) details.push(entry.text);
+    details.push(entry.done ? "Done" : "Open", entry.type, `To ${home}`);
+  } else {
+    if (other && other.name !== entry.name) details.push(entry.name);
+    if (kind === "items") {
+      details.push(entry.status === "Out" ? "Out" : statuses[entry.status]);
+      if (entry.packedForTrip || other?.packedForTrip) details.push(entry.packedForTrip ? "Packed" : "Not packed");
+      details.push(home, entry.room);
+      if (entry.quantity || other?.quantity) details.push(`Quantity: ${entry.quantity || "—"}`);
+      if (entry.location || other?.location) details.push(`Location: ${entry.location || "—"}`);
+      if (entry.category !== other?.category) details.push(entry.category);
+    } else details.push(home);
+    if (entry.notes || other?.notes) details.push(`Notes: ${entry.notes || "—"}`);
+    if (entry.photo !== other?.photo && (entry.photo || other?.photo)) {
+      details.push(entry.photo ? (other?.photo ? "Different photo" : "Has photo") : "No photo");
+    }
+  }
+  return details.join(" · ");
+}
+
+function listReview(device, shared) {
+  const rows = [];
+  let reason = "";
+  for (const kind of ["items", "tasks", "places", "homes"]) {
+    const left = new Map(device[kind].map(entry => [entry.id, entry]));
+    const right = new Map(shared[kind].map(entry => [entry.id, entry]));
+    for (const id of new Set([...left.keys(), ...right.keys()])) {
+      const a = left.get(id), b = right.get(id);
+      if (a && b && Object.keys({ ...a, ...b }).every(key => a[key] === b[key])) continue;
+      const first = a || b;
+      const row = {
+        kind, id,
+        title: kind === "tasks" ? first.text : first.name,
+        device: describeEntry(kind, a, b, device),
+        shared: describeEntry(kind, b, a, shared)
+      };
+      if (kind === "tasks") {
+        // Two people can independently add the same reminder under different IDs.
+        const key = t => t && JSON.stringify([t.homeId, t.text.toLocaleLowerCase()]);
+        row.reminders = { device: key(a), shared: key(b) };
+      }
+      if (row.device === row.shared) {
+        row.title += " (dates or other details differ)";
+        reason = "Some differences need a whole list.";
+      }
+      rows.push(row);
+      if (kind === "homes" || kind === "places" || (a?.photo || "") !== (b?.photo || "")) {
+        reason = "Home, room or photo changes need a whole list.";
+      }
+    }
+  }
+  if ([...device.items, ...device.places, ...shared.items, ...shared.places].some(entry => entry.photo.startsWith("data:"))) {
+    reason = "Photos waiting to upload need a whole list.";
+  }
+  if (!rows.length) reason = "The list order differs.";
+  return { rows, reason };
+}
+
+function duplicateChoice(review, choices) {
+  const seen = new Set();
+  return review.rows.some((row, i) => {
+    const key = row.reminders?.[choices[i]];
+    if (!key) return false;
+    if (seen.has(key)) return true;
+    seen.add(key);
+    return false;
   });
-  const preview = example ? `, including “${example.text.length > 40 ? example.text.slice(0, 39) + "…" : example.text}”` : "";
-  return `${label} has ${count} reminder${count === 1 ? "" : "s"}${preview}.`;
+}
+
+function selectedList(device, shared, review, choices) {
+  if (review.reason || choices.length !== review.rows.length || duplicateChoice(review, choices) ||
+      review.rows.some((_, i) => !["device", "shared"].includes(choices[i]))) return null;
+  const result = structuredClone(device);
+  for (const kind of ["items", "tasks"]) {
+    const entries = new Map(result[kind].map(entry => [entry.id, entry]));
+    const other = new Map(shared[kind].map(entry => [entry.id, entry]));
+    review.rows.forEach((row, i) => {
+      if (row.kind !== kind || choices[i] !== "shared") return;
+      if (other.has(row.id)) entries.set(row.id, other.get(row.id));
+      else entries.delete(row.id);
+    });
+    result[kind] = [...entries.values()];
+  }
+  return result;
+}
+
+function renderReview(review, submit) {
+  const box = $("#listReview");
+  box.replaceChildren();
+  if (!review) return;
+  const choices = Array(review.rows.length).fill(null);
+  const save = button("Save choices", "primary-button", () => submit(choices.slice()));
+  const progress = textNode("p", "", "review-progress");
+  progress.setAttribute("role", "status");
+  const update = () => {
+    const remaining = choices.filter(choice => !choice).length;
+    if (duplicateChoice(review, choices)) {
+      save.disabled = true;
+      progress.textContent = "That reminder appears twice. Keep one copy and omit the other.";
+      return;
+    }
+    save.disabled = remaining > 0;
+    progress.textContent = remaining ? `${remaining} left to choose` : "Ready to save for both of you";
+  };
+  review.rows.forEach((row, i) => {
+    const group = document.createElement("fieldset");
+    group.append(textNode("legend", row.title));
+    for (const side of ["device", "shared"]) {
+      const label = document.createElement(review.reason ? "div" : "label");
+      if (!review.reason) {
+        const radio = document.createElement("input");
+        radio.type = "radio"; radio.name = `review-${i}`; radio.value = side;
+        radio.addEventListener("change", () => { choices[i] = side; update(); });
+        label.append(radio);
+      }
+      const value = document.createElement("span");
+      value.append(textNode("strong", side === "device" ? "This device" : "Shared list"), document.createTextNode(row[side]));
+      label.append(value);
+      group.append(label);
+    }
+    box.append(group);
+  });
+  if (!review.reason) {
+    update();
+    box.append(progress, save);
+  }
+  const fallback = review.reason ? "Choose a whole list." : "Or use a whole list instead.";
+  box.append(textNode("p", fallback + " It replaces the other list, including inventory and photos.", "review-warning"));
 }
 function invalidateSharedBase() {
   sharedBase = undefined;
@@ -419,6 +569,10 @@ async function acceptSharedState(rawRemote) {
   if (!user || !firebaseService.ready || navigator.onLine === false || loadFailure || !deviceListIsCurrent()) return;
   invalidateSharedBase();
   if (!rawRemote) {
+    if (sharedChanged) {
+      updateSyncStatus({ mode: "error", message: "The shared list disappeared during review. Your device copy is safe." });
+      return;
+    }
     sharedBase = { user, remote: null };
     if (state.items.length || state.tasks.length || state.places.length || hasLocalChanges()) await saveCloudState();
     else updateSyncStatus({ mode: "cloud", message: "Your shared list is up to date." });
@@ -429,29 +583,44 @@ async function acceptSharedState(rawRemote) {
     if (hasLocalChanges() && listContents(durableState) !== listContents(remote)) {
       resolvingRemoteState = true;
       const reviewed = durableRaw;
-      const useLocal = await confirmAction({
-        title: sharedChanged ? "The shared list changed again" : "Which list should you both use?",
-        message: [
-          listSummary("This device", durableState, remote),
-          listSummary("The shared list", remote, durableState),
-          "Choose which list to keep. It will replace the other list, including inventory and photos."
-        ].join(" "),
-        accept: "Use device list", cancel: "Use shared list", requireChoice: true
+      const review = listReview(durableState, remote);
+      const choice = await confirmAction({
+        title: sharedChanged ? "The shared list changed again" : "Review both lists",
+        message: review.reason || "Choose one version of each entry to keep for both of you.",
+        review, accept: "Use device list", cancel: "Use shared list", requireChoice: true
       });
       const stillCurrent = () => user === firebaseService.user && firebaseService.ready && navigator.onLine !== false && reviewed === durableRaw && deviceListIsCurrent();
       if (!stillCurrent()) return;
-      if (useLocal) {
+      if (Array.isArray(choice)) {
+        // Keep the original device copy until the reviewed transaction succeeds.
+        // A retry must check both the server snapshot and this device revision.
+        const candidate = selectedList(durableState, remote, review, choice);
+        if (!candidate) throw new Error("Incomplete list choice.");
+        updateSyncStatus({ mode: "saving", message: "Saving your choices…" });
+        const committed = await firebaseService.saveState(candidate, rawRemote, stillCurrent);
+        if (!stillCurrent()) return;
+        if (!committed) {
+          sharedChanged = true;
+          refreshNeeded = true;
+          return;
+        }
+        rawRemote = committed;
+        remote = normalizeState(committed);
+      } else if (choice === true) {
         sharedBase = { user, remote: rawRemote };
         await saveCloudState();
         return;
+      } else if (choice === false) {
+        // The whole shared list option always retrieves the latest copy.
+        refreshNeeded = false;
+        rawRemote = await firebaseService.readServerState();
+        if (!stillCurrent()) return;
+        if (!rawRemote) throw new Error("The shared list is no longer available.");
+        remote = normalizeState(rawRemote);
+      } else {
+        refreshNeeded = true;
+        return;
       }
-      // Apply the current shared list, never the one captured when the dialog
-      // opened. If another local edit arrived, ask again before discarding it.
-      refreshNeeded = false;
-      rawRemote = await firebaseService.readServerState();
-      if (!stillCurrent()) return;
-      if (!rawRemote) throw new Error("The shared list is no longer available.");
-      remote = normalizeState(rawRemote);
     }
     if (listContents(durableState) !== listContents(remote)) {
       storeDeviceState(remote);
@@ -463,7 +632,7 @@ async function acceptSharedState(rawRemote) {
     sharedBase = { user, remote: rawRemote };
     updateSyncStatus({ mode: "cloud", message: "Your shared list is up to date." });
   } catch {
-    if (user === firebaseService.user) updateSyncStatus({ mode: "error", message: "Could not open the shared list. Check your connection and device storage, then reopen." });
+    if (user === firebaseService.user) updateSyncStatus({ mode: "error", message: "Could not finish sharing. Check your connection and device storage, then reopen to review." });
   } finally {
     resolvingRemoteState = false;
     drainRefresh();
@@ -728,12 +897,13 @@ async function updateStatus(itemId, status) {
   const previous = item.status;
   const previousPacked = item.packedForTrip;
   const previousChecked = item.checkedAt;
-  item.status = status; item.packedForTrip = false; item.checkedAt = new Date().toISOString(); item.updatedAt = item.checkedAt;
+  const checkedAt = new Date().toISOString();
+  item.status = status; item.packedForTrip = false; item.checkedAt = checkedAt; item.updatedAt = checkedAt;
   const saved = await saveState();
   if (saved === null) return;
   showToast(saved ? `${item.name}: ${statuses[status].toLowerCase()}` : "Saved on this device. Check sharing in settings.", async () => {
     const current = state.items.find((entry) => entry.id === itemId);
-    if (current && current.status === status) { current.status = previous; current.packedForTrip = previousPacked; current.checkedAt = previousChecked; current.updatedAt = new Date().toISOString(); savedMessage(await saveState(), "Undone."); }
+    if (current && current.status === status && current.checkedAt === checkedAt) { current.status = previous; current.packedForTrip = previousPacked; current.checkedAt = previousChecked; current.updatedAt = new Date().toISOString(); savedMessage(await saveState(), "Undone."); }
   });
 }
 function clearFilters() { activeRoom = "All"; $("#searchInput").value = ""; $("#statusFilter").value = "All"; renderInventory(); rememberNavigation(); }
@@ -920,7 +1090,16 @@ function openLightbox(entry) {
 function tripNeeds() { return state.items.filter((item) => item.homeId === "asheville" && item.status !== "In stock"); }
 async function setPacked(entry, isItem, done) {
   if (isItem) entry.packedForTrip = done; else entry.done = done;
-  savedMessage(await saveState(), done ? "Checked off. Saved inventory is unchanged." : "Back on your list.");
+  const { status, checkedAt } = entry;
+  const saved = await saveState();
+  if (!isItem || done || saved === null) {
+    savedMessage(saved, done ? "Checked off. Saved inventory is unchanged." : "Back on your list.");
+    return;
+  }
+  showToast(saved ? "Back on your packing list." : "Saved on this device. Check sharing in settings.", async () => {
+    const current = state.items.find(item => item.id === entry.id);
+    if (current && current.status === status && current.checkedAt === checkedAt && !current.packedForTrip) await setPacked(current, true, true);
+  });
 }
 function reminderRow(entry, isItem = false) {
   const done = isItem ? entry.packedForTrip : entry.done;
@@ -946,11 +1125,37 @@ function reminderRow(entry, isItem = false) {
   }, `Remove reminder: ${entry.text}`));
   return row;
 }
+// Packing persists across trips. Offer an explicit stock update or a return
+// to the pending list without guessing whether the item made it there.
+function renderArrivals(items) {
+  const panel = $("#arrivalCheck");
+  const atCondo = currentLocation === "asheville";
+  panel.classList.toggle("hidden", !items.length);
+  if (panel.dataset.location !== currentLocation) {
+    panel.dataset.location = currentLocation;
+    panel.open = atCondo;
+  }
+  $("#arrivalCount").textContent = `Confirm arrival (${items.length})`;
+  $("#arrivalPreview").textContent = items.length
+    ? items[0].name + (items.length > 1 ? ` + ${items.length - 1} more` : "") : "";
+  $("#arrivalList").replaceChildren(...items.map(item => {
+    const row = textNode("div", "", "arrival-row");
+    const copy = textNode("span", "", "packing-copy");
+    copy.append(textNode("span", item.name), textNode("small", item.room));
+    const confirm = atCondo ? "Here now" : `At ${homeName("asheville")}`;
+    row.append(copy,
+      button("Pack again", "secondary-button", () => setPacked(item, true, false), `Pack again: ${item.name}`),
+      button(confirm, "primary-button", () => updateStatus(item.id, "In stock"), `${confirm}: ${item.name}`));
+    return row;
+  }));
+}
+
 function renderTasks() {
   const tasks = state.tasks.filter((task) => task.homeId === listHome());
   const needs = activeView === "return" ? [] : tripNeeds();
   const pending = [...needs.filter((item) => !item.packedForTrip).map((entry) => reminderRow(entry, true)), ...tasks.filter((task) => !task.done).map((entry) => reminderRow(entry))];
-  const completed = [...needs.filter((item) => item.packedForTrip).map((entry) => reminderRow(entry, true)), ...tasks.filter((task) => task.done).map((entry) => reminderRow(entry))];
+  renderArrivals(needs.filter(item => item.packedForTrip));
+  const completed = tasks.filter(task => task.done).map(entry => reminderRow(entry));
   $("#packingList").replaceChildren(...pending); $("#completedList").replaceChildren(...completed);
   $("#tripTaskCount").textContent = state.tasks.filter((task) => task.homeId === "asheville" && !task.done).length + tripNeeds().filter((item) => !item.packedForTrip).length;
   $("#returnTaskCount").textContent = state.tasks.filter((task) => task.homeId === "morganton" && !task.done).length;
