@@ -34,3 +34,50 @@ test("unmatched or blank searches and item status filters leave room photos out"
   assert.equal(search("TOWELS", "Out").places.length, 0);
   assert.equal(search("TOWELS", "Out").items.length, 1);
 });
+
+function lookup() {
+  const records = {
+    tasks: [],
+    items: [
+      { id: "condo", name: "Coffee grinder", room: "Kitchen", homeId: "asheville", status: "In stock" },
+      { id: "back", name: "Coffee grinder", room: "Kitchen", homeId: "morganton", status: "Out" },
+      { id: "literal", name: "Postcard in Asheville", room: "Loft", homeId: "morganton" },
+      { id: "custom", name: "Fan", room: "Guest bedroom", homeId: "asheville" },
+      { id: "same", name: "Clock", room: "Bedroom", homeId: "asheville" }
+    ],
+    places: [{ id: "note", name: "Loft closet", notes: "Binoculars", homeId: "asheville" }]
+  };
+  return vm.runInNewContext(controller + `
+    ({
+      search(query, home = "asheville") { activeHome = home; return filteredInventory(query, "All"); },
+      guide(selected) {
+        activeHome = "asheville";
+        const entries = roomEntries();
+        return roomGuide(entries, new Set(entries.filter(e => e.name === selected)));
+      }
+    })`, { localStorage: { getItem: () => JSON.stringify(records) }, structuredClone, URL });
+}
+
+test("the question can narrow a home but never silently search elsewhere", () => {
+  const { search } = lookup();
+  const ids = (query, home) => Array.from(search(query, home).items, item => item.id);
+  for (const q of ["coffee grinder", "Do we have a coffee grinder?", "DO WE HAVE A Coffee grinder IN ASHEVILLE?"]) {
+    assert.deepEqual(ids(q), ["condo"]);
+  }
+  assert.deepEqual(ids("Do we have a coffee grinder in Morganton?"), []);
+  assert.deepEqual(ids("Do we have a coffee grinder in Morganton?", "All"), ["back"]);
+  assert.deepEqual(ids("Do we have a coffee grinder in Asheville?", "morganton"), []);
+  assert.deepEqual(ids("Do we have the coffee grinder?", "All"), ["condo", "back"]);
+  assert.deepEqual(ids("Postcard in Asheville", "morganton"), ["literal"]);
+  assert.deepEqual(ids("Do we have a coffee grinder in Miami?", "All"), []);
+  assert.equal(search("Do we have any binoculars in Asheville?").places[0].id, "note");
+});
+
+test("the drawing highlights a matching room, every other saved room stays accessible", () => {
+  const { guide } = lookup();
+  const { rooms, extra } = guide("Guest bedroom");
+  assert.equal(rooms[0].name, "Guest bedroom");
+  assert.equal(rooms[1].count, 0);
+  assert.equal(rooms[2].count, 1);
+  assert.deepEqual(Array.from(extra, entry => entry.name), ["Bedroom", "Loft closet"]);
+});

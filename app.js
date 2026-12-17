@@ -1,4 +1,4 @@
-import { firebaseService } from "./firebase-client.js?v=20261215-arrival-focus";
+import { firebaseService } from "./firebase-client.js?v=20261216-ridge";
 
 // Keep the original key so the redesign opens existing inventories in place.
 const STORAGE_KEY = "asheville-condo-tracker-v1";
@@ -60,6 +60,7 @@ function button(text, className, onClick, label) {
 function navigationSnapshot() {
   return { app: "whats-where", depth: navigationDepth, home: activeHome, room: activeRoom,
     location: currentLocation, view: activeView, search: $("#searchInput").value, status: $("#statusFilter").value,
+    directory: !$("#directory").classList.contains("hidden"), folded: $(".atlas").classList.contains("folded"),
     dialogs: [...document.querySelectorAll("dialog[open]")].map((dialog) => dialog.id) };
 }
 function rememberNavigation(replace = false) {
@@ -124,7 +125,8 @@ function setupNavigation() {
       }
     });
     switchView(["trip", "return", "inventory"].includes(next.view) ? next.view : "trip", false);
-    render();
+    if (!$("#showRooms").disabled) setDirectory(Boolean(next.directory));
+    foldGuide(Boolean(next.folded));
     restoringNavigation = false;
     // Never reopen a stale edit form when the user goes forward.
     rememberNavigation(true);
@@ -715,13 +717,13 @@ function selectLocation(location) {
   try { localStorage.setItem(LOCATION_KEY, location); } catch { /* Preferences are optional. */ }
   activeHome = "asheville"; activeRoom = "All";
   $("#searchInput").value = ""; $("#statusFilter").value = "All";
-  switchView("trip", false); render(); rememberNavigation();
+  switchView("trip", false); rememberNavigation();
 }
 function renderHomes() {
   if (activeHome !== "All" && !state.homes.some((home) => home.id === activeHome)) activeHome = "asheville";
   $("#homeNav").replaceChildren();
   ["morganton", "asheville"].forEach((homeId) => {
-    const el = button("", `home-button${currentLocation === homeId ? " active" : ""}`, () => selectLocation(homeId));
+    const el = button("", `home-button${currentLocation === homeId ? " active" : ""}`, () => { $(".where").open = false; selectLocation(homeId); $(".where summary").focus(); });
     el.append(textNode("span", "", "home-dot"), textNode("span", `I’m in ${homeName(homeId)}`));
     el.setAttribute("aria-pressed", String(currentLocation === homeId)); $("#homeNav").append(el);
   });
@@ -732,24 +734,23 @@ function renderHomes() {
   const memoryCount = state.items.filter(isHere).length + state.places.filter(isHere).length;
   $("#memoryTab").replaceChildren(document.createTextNode(`${memoryLabel} `), textNode("span", String(memoryCount), "tab-count"));
   $("#memoryTab").setAttribute("aria-label", `${memoryLabel}: ${memoryCount} saved entries`);
-  $("#homeEyebrow").textContent = `You’re in ${homeName(currentLocation)}`;
+  $("#homeEyebrow").textContent = `In ${homeName(currentLocation)}`;
   const title = $("#todayHeading");
   const remembering = activeView === "inventory";
   const destination = remembering ? activeHome === "All" ? "both homes" : homeName(activeHome) : homeName(takingHome ? "morganton" : "asheville");
   title.replaceChildren(document.createTextNode(remembering ? "In " : takingHome ? "Bring to " : atCondo ? "Next visit to " : "Pack for "), textNode("em", `${destination}.`));
-  $("#heroDescription").textContent = remembering ? "What you’ve saved, ready when you need it." : takingHome ? `Remember what needs to come back to ${homeName("morganton")}.` : atCondo ? "Notice it. Save it. It’ll be on your list when you pack." : "What to bring. What’s already there. Less to remember.";
   $("#todayTab").firstChild.textContent = `To ${homeName("asheville")} `;
   $("#returnTab").firstChild.textContent = `To ${homeName("morganton")} `;
   $("#departureReturn span").textContent = `Add to the ${homeName("morganton")} list →`;
   $("#searchInput").setAttribute("aria-label", `Search in ${activeHome === "All" ? "both homes" : homeName(activeHome)}`);
-  $("#searchInput").placeholder = `Search in ${activeHome === "All" ? "both homes" : homeName(activeHome)}…`;
+  $("#searchInput").placeholder = remembering && activeHome !== "asheville" ? `Search ${activeHome === "All" ? "both homes" : homeName(activeHome)}…` : "Do we have a …?";
   $("#leavingAsheville").classList.toggle("hidden", !atCondo);
   $("#leavingAsheville").textContent = `Leaving ${homeName("asheville")}? →`;
   $("#captureLabel").textContent = takingHome ? `Bring to ${homeName("morganton")}` : atCondo ? `For next time in ${homeName("asheville")}` : `Bring to ${homeName("asheville")}`;
   $("#packingHeading").textContent = takingHome ? `To ${homeName("morganton")}` : atCondo ? "Bring next visit" : "Into the car";
   $("#packingHelp").textContent = takingHome ? "Check it off once it’s in the car for home." : atCondo ? "Add it now. It’ll be here when you pack." : "Check it off once it’s in the car.";
   $("#emptyPacking").textContent = takingHome ? "Nothing to take home yet. Add it when you think of it." : "Nothing to bring yet. Add it the moment you think of it.";
-  $("#taskText").placeholder = takingHome ? "Laundry, laptop, cooler…" : "Coffee, chargers, hiking boots…";
+  $("#taskText").placeholder = takingHome ? "Take home…" : "Add a reminder…";
   $("#updateMemory").classList.toggle("hidden", !atCondo);
   $("#updateMemory").textContent = `Update what’s in ${homeName("asheville")} →`;
   $("#checkMemory small").textContent = `Look at what’s in ${homeName("asheville")} before packing more.`;
@@ -772,7 +773,7 @@ async function checkPlace(placeId) {
 }
 function showMemory(focus = false) {
   activeHome = "asheville"; activeRoom = "All"; $("#statusFilter").value = "All"; $("#searchInput").value = "";
-  render(); switchView("inventory");
+  switchView("inventory");
   if (focus) $("#searchInput").focus();
 }
 // Drawings are static, code-native assets; no household content enters SVG markup.
@@ -815,16 +816,16 @@ function roomEntries() {
   if (!entries.size && activeHome !== "All") defaultRooms.forEach((name) => ensure(activeHome, name));
   return [...entries.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
-function renderRooms() {
-  const entries = roomEntries();
+function renderRooms(entries) {
   const roomNames = [...new Set(entries.map((entry) => entry.name))].sort();
+  if (activeHome === "asheville" && illustratedRooms.some(([name]) => name === activeRoom) && !roomNames.includes(activeRoom)) roomNames.push(activeRoom);
   $("#roomFilter").replaceChildren(new Option("All rooms", "All"), ...roomNames.map((room) => new Option(room, room)));
   if (activeRoom !== "All" && !roomNames.includes(activeRoom)) activeRoom = "All";
   $("#roomFilter").value = activeRoom;
   $("#roomGrid").replaceChildren();
   entries.forEach((entry) => {
     const card = textNode("article", "", `room-card${entry.place?.photo ? " has-photo" : ""}`);
-    const open = button("", "room-open", () => { if (activeHome === "All") activeHome = entry.homeId; activeRoom = entry.name; $("#searchInput").value = ""; render(); rememberNavigation(); });
+    const open = button("", "room-open", () => openSpace(entry));
     open.setAttribute("aria-label", `Open ${entry.name}${activeHome === "All" ? ` in ${homeName(entry.homeId)}` : ""}`);
     if (entry.place?.photo) {
       const img = document.createElement("img"); img.className = "room-image"; img.src = entry.place.photo; img.alt = ""; img.loading = "lazy"; open.append(img);
@@ -857,24 +858,171 @@ function renderRooms() {
     card.append(info); $("#roomOverview").append(card);
   }
 }
+// A drawing is a navigation aid only. A room exists in memory only when a
+// saved item or room record names it. Keep unmatched names in the directory.
+const illustratedRooms = [
+  ["Bedroom", /\b(bedroom|guest room|primary suite)\b/i],
+  ["Bathroom", /\b(bath(room)?|powder room)\b/i],
+  ["Kitchen", /\bkitchen\b/i],
+  ["Living room", /\b(living room|den|lounge)\b/i]
+];
+
+function roomGuide(entries, matches) {
+  const saved = entries.filter(entry => entry.count || entry.place);
+  const remaining = new Set(saved);
+  const rooms = illustratedRooms.map(([label, pattern]) => {
+    const room = [...remaining].find(entry => matches.has(entry) && pattern.test(entry.name))
+      || [...remaining].find(entry => pattern.test(entry.name));
+    remaining.delete(room);
+    return room || { name: label, homeId: "asheville", count: 0 };
+  });
+  return { rooms, extra: [...remaining] };
+}
+
+function openSpace(entry) {
+  activeHome = entry.homeId;
+  activeRoom = entry.name;
+  $("#searchInput").value = "";
+  $("#statusFilter").value = "All";
+  setDirectory(false);
+  switchView("inventory");
+  $("#backToRooms").focus({ preventScroll: true });
+  $("#main").scrollIntoView({ block: "start" });
+}
+
+function foldGuide(folded) {
+  $(".atlas").classList.toggle("folded", folded);
+  $("#artNote").setAttribute("aria-expanded", String(!folded));
+  $("#showRooms").setAttribute("aria-expanded", String(!folded && !$("#directory").classList.contains("hidden")));
+  const label = $("#directory").classList.contains("hidden") ? "Illustrated guide" : "Room directory";
+  $("#artNote").textContent = folded ? "Show " + label.toLowerCase() + " ↓" : label + " ↑";
+}
+
+function setDirectory(show) {
+  $("#directory").classList.toggle("hidden", !show);
+  $("#ridge").classList.toggle("hidden", show);
+  $("#showRooms").textContent = show ? "Drawing" : "Rooms";
+  foldGuide(false);
+}
+
+function renderGuide(entries, term, items, places) {
+  const inventory = activeView === "inventory";
+  const searching = inventory && !!term;
+  const selected = inventory && activeRoom !== "All";
+  const matches = new Set(entries.filter(entry => searching
+    ? items.some(item => item.homeId === entry.homeId && item.room === entry.name) || places.includes(entry.place)
+    : selected && entry.name === activeRoom));
+  const condo = entries.filter(e => e.homeId === "asheville");
+  const { rooms, extra } = roomGuide(condo, matches);
+  const doors = $("#doors");
+  const directory = $("#directory");
+  const remembered = document.activeElement;
+  const focusKey = remembered?.dataset?.space;
+  const showHome = inventory && activeHome === "All";
+  const label = entry => showHome ? entry.name + " · " + homeName(entry.homeId) : entry.name;
+  function shortcut(entry, map) {
+    const marked = matches.has(entry);
+    const count = entry.count + Number(Boolean(entry.place));
+    const control = button("", map ? "door" : "space", () => openSpace(entry),
+      `Open ${label(entry)} · ${count} saved${marked ? " · highlighted" : ""}`);
+    control.dataset.space = JSON.stringify([map, entry.homeId, entry.name]);
+    control.classList.toggle("lit", marked);
+    if (!map && entry.place?.photo) {
+      const photo = document.createElement("img");
+      photo.alt = ""; photo.loading = "lazy"; photo.src = entry.place.photo; control.append(photo);
+    }
+    control.append(textNode("span", map ? entry.name : label(entry)));
+    if (!map) control.append(textNode("small", count ? `${count} saved` : "No entries"));
+    return control;
+  }
+  doors.replaceChildren(...rooms.map(entry => shortcut(entry, true)));
+  doors.classList.toggle("locating", matches.size > 0);
+  const ordered = entries.slice().sort((a, b) => Number(matches.has(b)) - Number(matches.has(a)));
+  directory.replaceChildren(...ordered.map(entry => shortcut(entry, false)));
+  if (!ordered.length) directory.append(textNode("p", "No rooms saved yet."));
+  if (focusKey) [...doors.children, ...directory.children].find(el => el.dataset.space === focusKey)?.focus({ preventScroll: true });
+  const otherHomes = inventory && activeHome !== "asheville";
+  if (otherHomes !== $("#showRooms").disabled || otherHomes && directory.classList.contains("hidden")) setDirectory(otherHomes);
+  $("#showRooms").disabled = otherHomes;
+  $("#showRooms").classList.toggle("hidden", otherHomes);
+  const extras = $("#openExtras");
+  const otherRoom = extra.find(entry => matches.has(entry));
+  extras.textContent = otherRoom ? otherRoom.name + " →" : extra.length ? `+${extra.length} more · All rooms` : "View rooms";
+  extras.classList.toggle("hidden", otherHomes || !directory.classList.contains("hidden"));
+  extras.onclick = () => {
+    if (otherRoom) openSpace(otherRoom);
+    else {
+      setDirectory(true);
+      extras.classList.add("hidden");
+      (directory.querySelector("button") || $("#showRooms")).focus();
+      rememberNavigation(true);
+    }
+  };
+  $("#answers").classList.toggle("hidden", !searching);
+  if (searching) {
+    const first = items[0];
+    const place = places[0];
+    const preview = $("#answerPhoto");
+    const source = first || place;
+    preview.classList.toggle("hidden", !source?.photo);
+    preview.replaceChildren();
+    preview.onclick = null;
+    if (source?.photo) {
+      const image = document.createElement("img");
+      image.alt = ""; image.src = source.photo;
+      preview.append(image);
+      preview.setAttribute("aria-label", "View photo of " + source.name);
+      preview.onclick = () => openLightbox(first || { ...place, room: place.name });
+    }
+    const message = first ? [first.name, statuses[first.status], first.room, first.location, first.quantity && "Qty " + first.quantity]
+      : place ? [place.name, "Room notes", place.notes] : ["No saved match", "Check another name or room"];
+    if (source) message.push(homeName(source.homeId));
+    if (!source && ($("#statusFilter").value !== "All" || activeRoom !== "All")) {
+      message.splice(0, message.length, "No match with these filters");
+    }
+    const { home } = searchPhrase(term);
+    const outside = home && !showHome && home !== homeName(activeHome).toLocaleLowerCase();
+    if (outside) message.splice(0, message.length, "Searching " + homeName(activeHome) + " only");
+    const total = items.length + places.length;
+    if (total > 1) message.unshift("1 of " + total + " results");
+    $("#answerText").textContent = message.filter(Boolean).join(" · ");
+    $("#seeMatches").textContent = outside ? "Both homes" : total > 1 ? "All results ↓" : total ? "Details ↓" : "Filters ↓";
+  }
+}
+
+// Only interpret a home suffix in the question form. Plain text stays
+// literal, and a named home narrows the selected scope without changing it.
+function searchPhrase(query) {
+  const raw = query.trim().toLocaleLowerCase();
+  const question = raw.match(/^do we have\s+(?:(?:an?|any|the)\s+)?(.+?)\s*\?*$/);
+  if (!question) return { term: raw };
+  const phrase = question[1].trim();
+  const home = state.homes.map(h => h.name.toLocaleLowerCase())
+    .filter(name => phrase.endsWith(" in " + name)).sort((a, b) => b.length - a.length)[0];
+  return { term: home ? phrase.slice(0, -home.length - 4).trim() : phrase, home };
+}
+
 function filteredInventory(query, status) {
-  const term = query.trim().toLocaleLowerCase();
+  const { term, home } = searchPhrase(query);
+  const inScope = entry => isHere(entry) && (!home || homeName(entry.homeId).toLocaleLowerCase() === home);
   const matches = fields => fields.join(" ").toLocaleLowerCase().includes(term);
   const items = state.items.filter(item =>
-    isHere(item) && (activeRoom === "All" || item.room === activeRoom) &&
+    inScope(item) && (activeRoom === "All" || item.room === activeRoom) &&
     (status === "All" || item.status === status) &&
     matches([item.name, item.room, item.location, item.notes, item.quantity, homeName(item.homeId)]));
   // Photo-only rooms also participate in search, without inventing item records.
   const places = term && status === "All" ? state.places.filter(place =>
-    isHere(place) && (activeRoom === "All" || place.name === activeRoom) &&
+    inScope(place) && (activeRoom === "All" || place.name === activeRoom) &&
     matches([place.name, place.notes, homeName(place.homeId)])) : [];
   return { items, places };
 }
 function metaText(item) { return [activeHome === "All" ? homeName(item.homeId) : "", item.room, item.location, item.quantity].filter(Boolean).join(" · "); }
 function renderInventory() {
-  renderRooms();
+  const entries = roomEntries();
+  renderRooms(entries);
   const term = $("#searchInput").value.trim();
   const { items, places } = filteredInventory(term, $("#statusFilter").value);
+  renderGuide(entries, term, items, places);
   $("#listHeading").textContent = term ? `Results for “${term}”` : activeRoom !== "All" ? `${activeRoom} · ${homeName(activeHome)}` : activeHome === "All" ? "In both homes" : `In ${homeName(activeHome)}`;
   $("#listEyebrow").textContent = term ? "One less thing to wonder about" : "The little things, remembered";
   $("#resultCount").textContent = `${items.length} ${items.length === 1 ? "item" : "items"}`;
@@ -891,6 +1039,7 @@ function renderInventory() {
     const copy = textNode("div", "", "item-copy");
     copy.append(button(item.name, "item-name", () => editItem(item.id)), textNode("p", metaText(item), "item-meta"));
     copy.append(textNode("p", savedDate(item.checkedAt || item.updatedAt, item.checkedAt ? "Checked" : "Saved"), "memory-date"));
+    if (term) copy.append(button(`Open ${item.room} →`, "room-jump", () => openSpace({ name: item.room, homeId: item.homeId })));
     if (item.notes) copy.append(textNode("p", item.notes, "item-notes"));
     // A native phone picker updates availability without opening the item form.
     const availability = document.createElement("select");
@@ -909,7 +1058,7 @@ function renderInventory() {
     const card = textNode("article", "", "item-card photo-result");
     const thumb = button("▧", "item-thumb", () => openPlace(place.name, place.homeId), `View ${place.name}`);
     if (place.photo) { const img = document.createElement("img"); img.src = place.photo; img.alt = ""; thumb.replaceChildren(img); }
-    const copy = textNode("div", "", "item-copy"); copy.append(button(place.name, "item-name", () => { activeHome = place.homeId; activeRoom = place.name; $("#searchInput").value = ""; render(); rememberNavigation(); }), textNode("p", `${homeName(place.homeId)} · Room photo${place.notes ? ` · ${place.notes}` : ""}`, "item-meta"));
+    const copy = textNode("div", "", "item-copy"); copy.append(button(place.name, "item-name", () => openSpace(place)), textNode("p", `${homeName(place.homeId)} · Room photo${place.notes ? ` · ${place.notes}` : ""}`, "item-meta"));
     card.append(thumb, copy); $("#inventoryList").append(card);
   });
   if (places.length) $("#resultCount").textContent = `${items.length + places.length} ${items.length + places.length === 1 ? "result" : "results"}`;
@@ -967,13 +1116,18 @@ function listHome() { return activeView === "return" ? "morganton" : "asheville"
 function switchView(view, remember = true) {
   if (activeView !== view) {
     stopVoice();
+    if (view === "inventory") foldGuide(false);
+    else {
+      activeHome = "asheville"; activeRoom = "All";
+      $("#searchInput").value = ""; $("#statusFilter").value = "All";
+    }
     if (activeView === "trip" || activeView === "return") reminderDrafts[listHome()] = $("#taskText").value;
     activeView = view;
     if (view === "trip" || view === "return") $("#taskText").value = reminderDrafts[listHome()];
   }
   document.querySelectorAll(".tab").forEach((tab) => { tab.classList.toggle("active", tab.dataset.view === view); tab.setAttribute("aria-pressed", String(tab.dataset.view === view)); });
   document.querySelectorAll(".view").forEach((el) => el.classList.toggle("active", el.id === `${view === "return" ? "trip" : view}View`));
-  renderHomes(); renderTasks();
+  render();
   if (remember) rememberNavigation();
 }
 function render() {
@@ -1083,7 +1237,7 @@ async function submitItem(event) {
     if (saved === null) { $("#itemFormError").textContent = "Device storage is full. Your item was not saved. Export a backup in settings."; return; }
     await closeDialog($("#itemDialog"));
     activeHome = item.homeId; activeRoom = item.room; $("#searchInput").value = ""; $("#statusFilter").value = "All";
-    render(); switchView("inventory");
+    switchView("inventory");
     if (saved && oldItem?.photo && oldItem.photo !== photo) await deleteCloudPhoto(oldItem.photo);
     savedMessage(saved, `Remembered in ${homeName(item.homeId)} · ${item.room}.`);
   } catch (error) { $("#itemFormError").textContent = `Could not save the photo. ${error.message}`; }
@@ -1128,7 +1282,7 @@ async function submitPlace(event) {
     if (saved === null) { $("#placeFormError").textContent = "Device storage is full. Your photo was not saved. Export a backup in settings."; return; }
     await closeDialog($("#placeDialog"));
     activeHome = homeId; activeRoom = name; $("#searchInput").value = "";
-    render(); switchView("inventory");
+    switchView("inventory");
     if (saved && existing?.photo && existing.photo !== photo) await deleteCloudPhoto(existing.photo);
     savedMessage(saved, `A little memory of ${name}.`);
   } catch (error) { $("#placeFormError").textContent = `Could not save the photo. ${error.message}`; }
@@ -1209,6 +1363,8 @@ function renderArrivals(items) {
   if (panel.dataset.location !== currentLocation) {
     panel.dataset.location = currentLocation;
     panel.open = atCondo;
+    // On a small screen, let a returning packer act before browsing rooms.
+    if (window.matchMedia?.("(max-width: 900px)").matches) foldGuide(atCondo && items.length > 0);
   }
   $("#arrivalCount").textContent = `Confirm arrival (${items.length})`;
   $("#arrivalPreview").textContent = items.length
@@ -1250,10 +1406,33 @@ function renderArrivals(items) {
   }
 }
 
+function renderJourney(tasks, needs) {
+  const route = $("#routeLine");
+  if (activeView === "inventory" || !route?.getTotalLength) return;
+  const returning = activeView === "return";
+  const total = tasks.length + needs.length;
+  const done = tasks.filter(t => t.done).length + needs.filter(i => i.packedForTrip).length;
+  const progress = total ? done / total : 0;
+  const length = route.getTotalLength();
+  const point = route.getPointAtLength(length * (returning ? 1 - progress : progress));
+  // Only animate progress within one destination. Changing lists is not a drive.
+  const car = $("#auto");
+  car.classList.toggle("rolling", car.dataset.destination === listHome());
+  car.dataset.destination = listHome();
+  car.style.transform = `translate(${point.x}px,${point.y - 4}px)`;
+  $("#car").setAttribute("transform", returning ? "scale(-1 1)" : "scale(1 1)");
+  $("#miles").setAttribute("stroke-dasharray", `${length * progress} ${length}`);
+  $("#miles").setAttribute("stroke-dashoffset", returning ? String(-length * (1 - progress)) : "0");
+  $("#progressText").textContent = total ? `${done} of ${total} packed` : "List empty";
+  $("#fromTown").textContent = homeName("morganton");
+  $("#toTown").textContent = homeName("asheville");
+}
+
 function renderTasks() {
   const tasks = state.tasks.filter((task) => task.homeId === listHome());
   const needs = activeView === "return" ? [] : tripNeeds();
   const pending = [...needs.filter((item) => !item.packedForTrip).map((entry) => reminderRow(entry, true)), ...tasks.filter((task) => !task.done).map((entry) => reminderRow(entry))];
+  renderJourney(tasks, needs);
   renderArrivals(needs.filter(item => item.packedForTrip));
   const completed = tasks.filter(task => task.done).map(entry => reminderRow(entry));
   $("#packingList").replaceChildren(...pending); $("#completedList").replaceChildren(...completed);
@@ -1356,6 +1535,7 @@ function stopVoice() {
   if (session) { try { session.abort(); } catch { /* Already ended. */ } }
   if (session && $("#voiceStatus").textContent.startsWith("Listening")) $("#voiceStatus").textContent = "Voice stopped. Type a thought or tap Speak.";
   const control = $("#voiceCapture"); control.textContent = "Speak"; control.setAttribute("aria-pressed", "false");
+  control.setAttribute("aria-label", "Speak a reminder");
 }
 function setupVoice() {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1372,6 +1552,7 @@ function setupVoice() {
     session.lang = navigator.language || "en-US"; session.continuous = false; session.interimResults = false;
     const original = $("#taskText").value.trim();
     control.textContent = "Stop"; control.setAttribute("aria-pressed", "true");
+    control.setAttribute("aria-label", "Stop listening");
     status.textContent = "Listening… say one reminder. Your browser may use an online speech service.";
     let received = false, failed = false;
     session.onresult = (event) => {
@@ -1444,17 +1625,57 @@ function setup() {
   $("#itemPhoto").addEventListener("change", (event) => selectPhoto(event, "item"));
   $("#removePhoto").addEventListener("click", () => { photoJob++; itemPhoto = ""; itemPhotoChanged = true; $("#itemPhoto").value = ""; $("#itemFormSubmit").disabled = false; updatePhotoPreview("item", ""); });
   $("#quickPhoto").addEventListener("click", () => openPlace());
-  $("#memoryPhoto").addEventListener("click", () => openPlace());
+  $("#memoryPhoto").addEventListener("click", () => openPlace(activeRoom === "All" ? "" : activeRoom));
   $("#photoInstead").addEventListener("click", async () => { const room = $("#itemRoom").value || $("#itemNewRoom").value.trim(), home = $("#itemHome").value; await closeDialog($("#itemDialog")); openPlace(room === "Unsorted" ? "" : room, home); });
   $("#placePhoto").addEventListener("change", (event) => selectPhoto(event, "place"));
   $("#removePlacePhoto").addEventListener("click", () => { photoJob++; placePhoto = ""; placePhotoChanged = true; $("#placePhoto").value = ""; $("#savePlace").disabled = false; updatePhotoPreview("place", ""); });
   $("#placeForm").addEventListener("submit", submitPlace);
-  $("#searchInput").addEventListener("input", () => { const wasTrip = activeView !== "inventory"; if ($("#searchInput").value.trim()) activeRoom = "All"; switchView("inventory", false); renderInventory(); rememberNavigation(!wasTrip); });
+  $("#artNote").addEventListener("click", () => {
+    foldGuide(!$(".atlas").classList.contains("folded"));
+    rememberNavigation(true);
+  });
+  $("#showRooms").addEventListener("click", () => {
+    setDirectory($("#directory").classList.contains("hidden"));
+    renderInventory();
+    rememberNavigation(true);
+  });
+  const seeMatches = () => {
+    const { home } = searchPhrase($("#searchInput").value);
+    if (home && activeHome !== "All" && home !== homeName(activeHome).toLocaleLowerCase()) {
+      selectHome("All");
+      return;
+    }
+    if (!$("#inventoryList").children.length) $(".memory-filters").open = true;
+    $("#listHeading").tabIndex = -1;
+    $("#listHeading").focus({ preventScroll: true });
+    $("#listHeading").scrollIntoView({ block: "start" });
+  };
+  $("#seeMatches").addEventListener("click", seeMatches);
+  $("#searchInput").addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing && activeView === "inventory") seeMatches();
+  });
+  $("#searchInput").addEventListener("input", () => {
+    const wasTrip = activeView !== "inventory";
+    if (wasTrip) { activeHome = "asheville"; $("#statusFilter").value = "All"; }
+    if ($("#searchInput").value.trim()) { activeRoom = "All"; foldGuide(false); }
+    if (wasTrip) switchView("inventory", false); else renderInventory();
+    rememberNavigation(!wasTrip);
+  });
+  const closeLocationMenu = event => {
+    if (!event.target.closest(".where")) $(".where").open = false;
+  };
+  document.addEventListener("click", closeLocationMenu);
+  document.addEventListener("focusin", closeLocationMenu);
+  $(".where").addEventListener("keydown", event => {
+    if (event.key === "Escape") { $(".where").open = false; $(".where summary").focus(); }
+  });
   $("#roomFilter").addEventListener("change", (event) => { activeRoom = event.target.value; renderInventory(); rememberNavigation(); });
   $("#statusFilter").addEventListener("change", () => { renderInventory(); rememberNavigation(true); });
   $("#clearFilters").addEventListener("click", clearFilters);
   $("#backToRooms").addEventListener("click", clearFilters);
-  document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => switchView(tab.dataset.view)));
+  document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {
+    switchView(tab.dataset.view);
+  }));
   $("#taskForm").addEventListener("submit", addTask);
   $("#taskText").addEventListener("input", () => {
     if (activeView === "trip" || activeView === "return") reminderDrafts[listHome()] = $("#taskText").value;
@@ -1488,6 +1709,6 @@ function setup() {
   $("#lightboxClose").addEventListener("click", () => closeDialog($("#lightbox")));
   $("#tripView").addEventListener("keydown", arrivalShortcut);
   $("#toastUndo").addEventListener("click", event => useUndo(event.detail === 0 && document.activeElement === $("#toastUndo")));
-  render(); switchView("trip", false); setupNavigation(); startFirebase();
+  switchView("trip", false); setupNavigation(); startFirebase();
 }
 setup();

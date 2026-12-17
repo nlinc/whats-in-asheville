@@ -1,13 +1,13 @@
 // Cache only this release's public app shell. Never intercept Firebase/auth/photo requests.
 const CACHE_PREFIX = "whats-where-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}20261215-arrival-focus`;
+const CACHE_NAME = `${CACHE_PREFIX}20261216-ridge`;
 const ASSETS = [
   "./index.html",
-  "./styles.css?v=20261215-arrival-focus",
-  "./app.js?v=20261215-arrival-focus",
-  "./firebase-client.js?v=20261215-arrival-focus",
+  "./styles.css?v=20261216-ridge",
+  "./app.js?v=20261216-ridge",
+  "./firebase-client.js?v=20261216-ridge",
   "./firebase-config.js",
-  "./pwa.js?v=20261215-arrival-focus",
+  "./pwa.js?v=20261216-ridge",
   "./manifest.webmanifest",
   "./icons/app-icon.svg",
   "./icons/icon-192.png",
