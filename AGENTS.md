@@ -6,9 +6,10 @@ Remembers what is in Asheville and what to bring next time for Nick and Christin
 The main view follows the device’s current location: Morganton → pack for Asheville;
 Asheville → capture next-time and take-home reminders, plus a short departure checkpoint. Location
 selection is a device preference, not an inventory filter or a shared household
-setting. Asheville memory (items and room photos) is secondary; saved Morganton
-inventory and older reminders remain accessible. Single household, two allowed
-users. Local-first via the original localStorage key, with optional Firebase sync.
+setting. Search the Asheville memory from either packing list or browse its
+illustrated room guide. Saved Morganton inventory and older reminders remain
+accessible. A single household has two allowed users. Local storage uses the
+original key, with optional Firebase sync.
 The service worker supports cold offline starts after one online visit. Sharing,
 cloud photos, and some browser voice services need a connection.
 
@@ -55,7 +56,10 @@ Undo, keyboard focus and reload. Rerenders must leave unrelated input alone.
 Keep unconfirmed inventory out of pending exports and
 completed reminders. Use the same saved packing flag across trips.
 
-The gate includes `scripts/inventory-search.test.mjs` for case-insensitive item and room photo searches.
+The gate includes `scripts/inventory-search.test.mjs` for item and room note
+search, home-qualified questions and drawing shortcuts. Keep the guide illustrative.
+Only saved records can establish inventory or room details. Test the drawing,
+directory, Back and packing route with reduced motion and narrow screens.
 
 The shared-list gate runs `scripts/shared-list.test.mjs` with synthetic client,
 storage and transaction fixtures. After offline edits, review differing lists

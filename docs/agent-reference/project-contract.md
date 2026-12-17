@@ -12,9 +12,10 @@ Remembers what is in Asheville and what to bring next time for Nick and Christin
 The main view follows the device’s current location: Morganton → pack for Asheville;
 Asheville → capture next-time and take-home reminders, plus a short departure checkpoint. Location
 selection is a device preference, not an inventory filter or a shared household
-setting. Asheville memory (items and room photos) is secondary; saved Morganton
-inventory and older reminders remain accessible. Single household, two allowed
-users. Local-first via the original localStorage key, with optional Firebase sync.
+setting. Search the Asheville memory from either packing list or browse its
+illustrated room guide. Saved Morganton inventory and older reminders remain
+accessible. A single household has two allowed users. Local storage uses the
+original key, with optional Firebase sync.
 The service worker supports cold offline starts after one online visit. Sharing,
 cloud photos, and some browser voice services need a connection.
 
@@ -45,9 +46,12 @@ Firebase's general `**/.*` pattern does not exclude their contents.
 
 - App entry / UI shell: `index.html`
 - Main client logic (state, rendering, event wiring): `app.js`
-- UI: “What’s where,” warm paper colors, room cards, native HTML dialogs, and
-  swipe right Have it / swipe left Bring next time with undo. Room photos stand alone;
-  users do not have to itemize a closet.
+- The inline SVG drawing and route in `index.html` use the existing static asset
+  list. The four rooms are illustrative shortcuts. Never create inventory from
+  an illustration. Keep custom names, standalone room photos and notes reachable
+  in the directory. A saved record determines its own room, home and status.
+  Retain native dialogs, availability controls and swipe right for Have it or
+  left for Bring next time with Undo.
 - State: `homes`, `items`, `places` (room photos/notes), `tasks`, `updatedAt`.
   Keep the original `asheville-condo-tracker-v1` localStorage key. Old items and
   tasks without `homeId` migrate to `asheville`; old backups remain importable.
@@ -165,9 +169,15 @@ the applicable manual flows:
    - **Voice**: verify final transcript is editable before Add, errors/denial,
      unsupported fallback, and abort on navigation/background or typing. Use
      isolated speech mocks; actual microphone/transcription needs a phone check.
-   - **Search/filter**: secondary memory search finds items and room photo notes
-     regardless of capitalization. Test mixed-case input and preserve the typed heading.
-     Check hidden room/home/status filters, no-results feedback, and Clear.
+   - **Search and room guide**. From either list, search mixed-case item names and
+     room notes. Compare plain text with “Do we have a coffee grinder in Asheville?”
+     using two different saved grinders. Keep plain text literal. A matching home
+     suffix in a question may narrow the selected scope. Check both homes, empty
+     rooms, unknown status, no results, filters and Clear. Preserve the typed
+     heading. Try highlighted rooms, custom spaces, photo preview, directory,
+     keyboard and Back. Check the guide folds on narrow arrival and expands on
+     search. Follow packing progress in both directions with motion on and off.
+     The route reflects saved checkmarks. Only explicit arrival changes stock.
    - **Import/Export** (Settings): export/import round-trips both homes, room
      photos, and tasks; also import an old items/tasks-only backup. Check import
      cancel and confirm. Invalid backup entries must not replace existing data.

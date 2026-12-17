@@ -3,64 +3,200 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-    <meta name="theme-color" content="#f6f3eb">
+    <meta name="theme-color" content="#11283d">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="What's where">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <title>What's where · A little less to remember</title>
+    <title>What’s in Asheville?</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icons/app-icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="styles.css?v=20261215-arrival-focus">
+    <link rel="stylesheet" href="styles.css?v=20261216-ridge">
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to today</a>
     <div class="app-layout">
-      <aside class="rail">
-        <a class="wordmark" href="./" aria-label="What's where home"><span class="brand-mark" aria-hidden="true">w<span>↗</span></span><span>what’s<br>where<span class="brand-period">.</span></span></a>
-        <div class="places-nav">
-          <p class="eyebrow">
-            I’m in
-          </p>
-          <nav id="homeNav" aria-label="Where are you?">
-          </nav>
+      <header class="atlas" aria-label="Condo guide">
+        <div class="summit">
+          <h1><svg viewBox="0 0 46 32" width="38" aria-hidden="true"><circle cx="33" cy="9" r="7" fill="#ffbd6d"/><path d="M1 28 15 7l9 13 6-7 15 15M10 28l7-9 5 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>Asheville</h1>
+          <details class="where">
+            <summary><span id="homeEyebrow"></span><span aria-hidden="true">⌄</span></summary>
+            <nav id="homeNav" aria-label="Where are you?"></nav>
+          </details>
+          <button id="openSettings" type="button" aria-label="Settings & sharing">
+            <svg width="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 6h6m4 0h10M2 12h13m4 0h3M2 18h3m4 0h13"/><circle cx="10" cy="6" r="2.3"/><circle cx="17" cy="12" r="2.3"/><circle cx="7" cy="18" r="2.3"/></svg>
+          </button>
         </div>
-        <div class="rail-note">
-          <span aria-hidden="true">↔</span>
-          <p>
-            Two homes.<br>A little less to remember.
-          </p>
+        <div class="ask">
+          <svg width="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input id="searchInput" type="search" autocomplete="off" enterkeyhint="search" placeholder="Do we have a …?" aria-label="Search in Asheville" aria-controls="answers inventoryList">
+          <button id="showRooms" type="button" aria-controls="directory" aria-expanded="false">Rooms</button>
         </div>
-        <div class="rail-footer">
-          <div class="rail-actions">
-            <button id="openSettings" class="quiet-button" type="button"><span aria-hidden="true">⚙</span> Settings & sharing</button>
-            <button id="refreshApp" class="quiet-button" type="button" aria-label="Refresh / update app" title="Refresh / update app"><span aria-hidden="true">↻</span><span class="refresh-label"> Refresh app</span></button>
-          </div>
-          <div class="sync-indicator">
-            <span id="syncDot" class="sync-dot local"></span><span id="syncMode">On this device</span>
-          </div>
+        <div id="answers" class="hidden"><button id="answerPhoto" class="hidden" type="button"></button><div role="status" id="answerText"></div><button id="seeMatches" type="button">Results ↓</button></div>
+        <div id="directory" class="hidden" aria-label="Saved spaces" role="group"></div>
+        <div id="ridge">
+          <svg class="cutaway" viewBox="0 0 720 470" aria-hidden="true">
+            <defs>
+              <linearGradient id="dusk" x2="0" y2="1">
+                <stop stop-color="#274463"/><stop offset=".32" stop-color="#9285a0"/><stop offset=".56" stop-color="#ffa76f"/><stop offset="1" stop-color="#ffc478"/>
+              </linearGradient>
+              <radialGradient id="halo"><stop stop-color="#ffe7a4" stop-opacity=".95"/><stop offset="1" stop-color="#ffd38e" stop-opacity="0"/></radialGradient>
+              <linearGradient id="pineWood" x2="0" y2="1"><stop stop-color="#b96a40"/><stop offset="1" stop-color="#733e34"/></linearGradient>
+              <linearGradient id="plaster" x2=".85" y2=".9"><stop stop-color="#cc7550"/><stop offset=".6" stop-color="#ffda90"/><stop offset="1" stop-color="#e48b51"/></linearGradient>
+              <linearGradient id="blueGlass" x2="0" y2="1"><stop stop-color="#506c90"/><stop offset=".7" stop-color="#efa27c"/><stop offset="1" stop-color="#ebcc98"/></linearGradient>
+              <linearGradient id="linen" x2=".1" y2="1"><stop stop-color="#fff6ca"/><stop offset=".55" stop-color="#efc48a"/><stop offset="1" stop-color="#ab6654"/></linearGradient>
+              <linearGradient id="teal" x2=".25" y2="1"><stop stop-color="#82aa9a"/><stop offset="1" stop-color="#28565c"/></linearGradient>
+              <pattern id="cedar" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M1 0v14" stroke="#4d2928" stroke-opacity=".35" stroke-width="2"/></pattern>
+              <pattern id="tiles" width="32" height="24" patternUnits="userSpaceOnUse"><path d="M0 0H32M0 12H32M16 0v12M0 12v12" stroke="#fff3cd" stroke-opacity=".45" fill="none" stroke-width="1.6"/></pattern>
+              <pattern id="roof" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="skewX(-24)"><path d="M1 0v18" stroke="#628096" stroke-width="2"/></pattern>
+              <g id="fir">
+                <path d="M0 0l-9 24 5-2-12 19 8-3-13 22 9-4-16 23 10-3-16 21 13-3-18 22 35-5v18h8v-18l33 7-19-25 12 5-15-23 9 4-15-25 11 5L7 37l8 4L4 22l5 3z"/>
+                <path d="M0 15l-3 17 3-2-9 16 7-2-11 18 9-3-13 20 13-4-18 24 21-12z" fill="#87b1ae" opacity=".16"/>
+              </g>
+              <g id="grove"><use href="#fir" transform="translate(5 26) scale(.8)"/><use href="#fir" x="48"/><use href="#fir" transform="translate(81 39) scale(.74)"/></g>
+              <g id="glass">
+                <rect width="72" height="84" x="-4" y="-4" fill="#633a32"/>
+                <path fill="url(#blueGlass)" d="M0 0H64V76H0z"/>
+                <path d="M0 50l17-11 13 5 21-13 13 6v39H0" fill="#6f6884"/>
+                <path d="M0 59l17-7 22 9 25-15v30H0" fill="#334865"/>
+                <use href="#grove" transform="translate(7 42) scale(.26)" fill="#1d3d4b"/>
+                <path d="M32 0v76M0 33h64" stroke="#452d2a" stroke-width="4"/>
+                <path d="M-7 80h78" stroke="#ffcc83" stroke-width="4"/>
+              </g>
+              <g id="plant">
+                <path d="M0 0Q-34-9-29-25Q-12-26 0 0Q-23-40-7-46Q4-38 0-4Q8-45 22-39Q28-24 1-1Q26-28 30-13Q28 0 0 0" fill="#225447"/>
+                <path d="M-15-4h30l-4 23h-22z" fill="#d8633d"/><path stroke="#ffb365" stroke-width="5" d="M-16-3h32"/>
+              </g>
+              <g id="pendant">
+                <circle cy="47" r="56" fill="url(#halo)" class="lamplight"/>
+                <path stroke="#4b3130" stroke-width="3" d="M0 0v31"/><circle cy="45" r="8" fill="#fffcd4"/>
+                <path d="M-22 44Q0 9 22 44" fill="#263b43"/><path d="M-22 44h44" stroke="#ffdb8c" stroke-width="4"/>
+              </g>
+              <g id="bookstack"><path d="M0 0h38v7H0" fill="#923e32"/><path d="M5-6h30v6H5" fill="#f5d790"/><path d="M1-14h29v8H1" fill="#264551"/></g>
+              <g id="room">
+                <path d="M0 0h266v160H0" fill="url(#pineWood)"/>
+                <path d="M0 0h266v123H0" fill="url(#plaster)"/>
+                <path d="M0 0l24 12h218l24-12v160l-24-37H24L0 160" fill="#512838" opacity=".27"/>
+                <path d="M24 123L0 160m65-37-14 37m55-37-5 37m55-37 6 37m39-37 15 37m26-37 24 37M16 136h234M8 149h250" stroke="#512b2b" stroke-width="2" opacity=".52"/>
+              </g>
+              <path id="spark" d="M0-7L1-1 6 0 1 1 0 7-1 1-6 0-1-1z" fill="#fff2cf"/>
+            </defs>
+            <!-- Late light on the Blue Ridge -->
+            <path fill="url(#dusk)" d="M0 0h720v470H0z"/>
+            <circle cx="618" cy="82" r="113" fill="url(#halo)" opacity=".48"/>
+            <circle cx="618" cy="82" r="34" fill="#fff2b5"/>
+            <g fill="#ffd5b2" opacity=".55" class="mist">
+              <path d="M493 93l74-6 34 3 96-2-64 8-78 2zM-18 114l77-15 46 4 87-7-121 19zM27 64l127-4-68 7z"/>
+            </g>
+            <use href="#spark" x="129" y="27"/><use href="#spark" x="490" y="37"/><use href="#spark" x="679" y="24"/>
+            <path d="M29 23h3m49 15h3m115-2h3m77-26h3m175 9h3m73 40h3m32-37h3m106 34h3" stroke="#f8e0bb" stroke-width="3"/>
+            <path fill="#776983" d="M0 151l66-31 26 4 57-30 169 86 187-61 24 22 44-12 47 4 64-22 36 6v353H0"/>
+            <path fill="#525980" d="M0 135l35 5 45 31 47 14 245 45 191-51 84-24 17-10 56-11v336H0"/>
+            <path fill="#2f516c" d="M0 223l98-50 57-15 168 142 244-104 60 9 93-42v307H0"/>
+            <path fill="#19384d" d="M0 199l123 55 250 48 198-51 80 2 69-25v242H0"/>
+            <g fill="#224058">
+              <use href="#grove" transform="translate(8 146) scale(1.15)"/><use href="#grove" transform="translate(634 169) scale(.95)"/>
+            </g>
+            <g fill="#122d3e">
+              <use href="#grove" transform="translate(16 175) scale(1.8)"/><use href="#grove" transform="translate(546 135) scale(2)"/>
+              <path d="M0 317h720v153H0z"/>
+            </g>
+            <!-- Timber frame, standing seam roof and clerestory -->
+            <path class="smoke" d="M184 53q19-18-2-30t4-28" fill="none" stroke="#f5ddd5" stroke-width="9" opacity=".25" stroke-linecap="round"/>
+            <path d="M161 39h42v56h-42z" fill="#673839"/><path d="M161 39h13v56h-13z" fill="#c97648"/>
+            <path d="M155 35h54v10h-54z" fill="#162d3e"/>
+            <path d="M80 98L354 34 640 99v342H80" fill="#4d2828"/>
+            <path d="M111 96L354 48 609 96" fill="#e69052"/>
+            <path d="M178 91l177-35 183 35" fill="#ffce78"/>
+            <path d="M252 70v24m54-34v34m49-44v44m52-34v34m53-23v23" stroke="#69322a" stroke-width="7"/>
+            <path d="M49 92L354 17 673 92v14L354 38 49 106z" fill="#1a3148"/>
+            <path d="M49 92L354 17 673 92v9L354 30 49 101z" fill="url(#roof)"/>
+            <path d="M45 103L354 33 676 103" fill="none" stroke="#ed9957" stroke-width="5"/>
+            <path d="M80 99h560M85 266h550M360 99v327" stroke="#462026" stroke-width="15"/>
+            <path d="M82 102h554M82 268h554M356 103v322" stroke="#db7540" stroke-width="3"/>
+            <!-- Bed, quilt, reading light -->
+            <g transform="translate(90 104)">
+              <use href="#room"/><path d="M24 12h218v111H24z" fill="url(#cedar)"/>
+              <use href="#glass" x="40" y="24"/>
+              <path fill="#763d2c" d="M119 107V58q0-13 13-13h79q14 0 14 13v50"/>
+              <path fill="#eaa953" d="M144 37h49V14h-49z"/><path fill="#465f5f" d="M147 34l12-15 12 9 8-6 11 12z"/>
+              <path fill="#673230" d="M105 104h133v32H105z"/>
+              <g fill="url(#linen)"><rect x="126" y="62" width="43" height="29" rx="9"/><rect x="174" y="62" width="43" height="29" rx="9"/>
+                <path d="M120 80h103l14 22v22H105v-22z"/></g>
+              <path d="M113 90h117l9 13v19H103v-19z" fill="url(#teal)"/>
+              <path d="M144 90l-7 32h45l1-32z" fill="#f7ae51"/><path d="M143 98h39m-42 13h42" stroke="#bc5638" stroke-width="4"/>
+              <path d="M42 103h56v26H42z" fill="#985132"/><path d="M39 102h61" stroke="#ffbf6b" stroke-width="5"/>
+              <circle cx="70" cy="85" r="40" fill="url(#halo)" class="lamplight"/>
+              <path d="M70 77v22m-9 0h18" stroke="#4d3530" stroke-width="5"/><path d="M54 65h32l5 19H49z" fill="#fff2b2"/>
+            </g>
+            <!-- Tile bath, mirror and soaking tub -->
+            <g transform="translate(364 104)">
+              <use href="#room"/><path d="M24 12h218v111H24z" fill="#528883"/><path d="M24 12h218v111H24z" fill="url(#tiles)"/>
+              <use href="#glass" x="151" y="25"/>
+              <rect x="45" y="22" width="46" height="56" rx="23" fill="#fcce82" stroke="#7c4b37" stroke-width="5"/>
+              <path d="M51 64l30-34m-26 43 29-33" stroke="#fff1ce" stroke-width="5" opacity=".6"/>
+              <path d="M30 90h75v39H30z" fill="url(#pineWood)"/><path d="M28 89h80" stroke="#ffe6a4" stroke-width="7"/>
+              <path d="M67 93v33" stroke="#57322e" stroke-width="3"/><use href="#plant" transform="translate(110 62) scale(.48)"/>
+              <path d="M121 91V67q0-14 13-14h5v7" stroke="#edb559" fill="none" stroke-width="5"/>
+              <path fill="url(#linen)" d="M115 88h123q-3 42-26 42h-67q-27 0-30-42"/>
+              <rect x="108" y="83" width="134" height="10" rx="5" fill="#fff6d6"/>
+              <path fill="#e17645" d="M182 83h31v30h-31z"/><path d="M182 105h31" stroke="#ffc778" stroke-width="3"/>
+              <use href="#pendant" transform="translate(212 0) scale(.85)"/>
+            </g>
+            <!-- Oak kitchen, stove and enamel kettle -->
+            <g transform="translate(90 270)">
+              <use href="#room"/><path d="M24 12h218v111H24z" fill="url(#tiles)"/>
+              <use href="#glass" transform="translate(106 18) scale(.85 .75)"/>
+              <path fill="url(#teal)" d="M24 12h63v45H24zM176 12h66v45h-66zM24 80h218v48H24z"/>
+              <path d="M56 13v44m152-44v44M59 82v45m32-45v45m78-45v45m36-45v45" stroke="#30494a" stroke-width="3"/>
+              <path d="M45 44h6m11 0h6m129 0h6m10 0h6M42 93h9m15 0h9m106 0h10m27 0h10" stroke="#ffd493" stroke-width="3"/>
+              <path d="M19 79h228" stroke="#ffdf93" stroke-width="7"/>
+              <path d="M117 77V65a8 8 0 0 1 16 0" stroke="#714336" fill="none" stroke-width="4"/>
+              <path fill="#273445" d="M174 80h57v46h-57z"/><path d="M182 88h40" stroke="#f3c98b" stroke-width="4" stroke-dasharray="4 8"/><path d="M181 96h43v24h-43z" fill="#a04a30"/>
+              <path d="M193 67q4-22 17 0" stroke="#47312d" stroke-width="4" fill="none"/>
+              <path fill="#d44c26" d="M190 76q-5-14 11-15 15 0 13 15zM191 71l-9-9 9 2"/>
+              <use href="#plant" transform="translate(75 67) scale(.46)"/>
+              <use href="#pendant" x="101"/><use href="#pendant" x="162"/>
+              <path d="M58 112h98v27H58z" fill="#8e452e"/><path d="M58 112h98v27H58z" fill="url(#cedar)"/>
+              <path fill="#ffc578" d="M55 102h96l13 12H48z"/><circle cx="98" cy="101" r="7" fill="#bb3929"/><circle cx="110" cy="100" r="7" fill="#ed8238"/>
+            </g>
+            <!-- Lounge, bookcase, rug and hearth -->
+            <g transform="translate(364 270)">
+              <use href="#room"/><use href="#glass" x="39" y="23"/><use href="#glass" x="111" y="23"/>
+              <path d="M179 12h63v111h-63z" fill="#78483c"/><path d="M179 12h63v111h-63z" fill="url(#tiles)" opacity=".64"/>
+              <path d="M182 76h56v48h-56z" fill="#38252a"/><path d="M171 69h75" stroke="#503337" stroke-width="9"/>
+              <circle cx="212" cy="103" r="47" fill="url(#halo)" class="lamplight"/>
+              <path d="M194 118q-9-13 5-22l3 8 9-23q21 21 12 37" fill="#f87132"/><path d="M201 118l9-18 10 18" fill="#ffe08a"/>
+              <use href="#bookstack" transform="translate(187 60) scale(.8)"/>
+              <use href="#plant" transform="translate(37 96) scale(1.1)"/>
+              <ellipse cx="121" cy="132" rx="97" ry="15" fill="#cc573c"/><ellipse cx="121" cy="132" rx="73" ry="11" fill="none" stroke="#f5b262" stroke-width="4"/>
+              <rect x="58" y="74" width="106" height="54" rx="13" fill="#234756"/>
+              <rect x="59" y="70" width="104" height="36" rx="12" fill="url(#teal)"/>
+              <rect x="58" y="98" width="106" height="19" rx="7" fill="#6e9c8e"/>
+              <path d="M108 72v43" stroke="#416861" stroke-width="3"/>
+              <rect x="49" y="89" width="17" height="37" rx="7" fill="#336062"/><rect x="155" y="89" width="17" height="37" rx="7" fill="#336062"/>
+              <path d="M75 79l27 5-6 21-26-7z" fill="#ffe3a0"/><path d="M122 82l24-8 5 23-23 6z" fill="#ea6a39"/>
+              <use href="#pendant" x="145"/>
+            </g>
+            <path d="M64 430h592v13H64z" fill="#783a2d"/><path d="M59 430h602" stroke="#ffc06b" stroke-width="5"/>
+            <g fill="#092434"><use href="#fir" transform="translate(49 226) scale(1.95)"/><use href="#fir" transform="translate(689 196) scale(2.4)"/><use href="#grove" transform="translate(2 333) scale(1.12)"/><use href="#grove" transform="translate(612 341) scale(1.12)"/>
+              <path d="M0 414q145 47 351 34t369-32v54H0"/></g>
+            <g fill="#ffd37c" class="lamplight"><circle cx="66" cy="396" r="3"/><circle cx="142" cy="451" r="3"/><circle cx="638" cy="429" r="3"/><circle cx="659" cy="355" r="3"/></g>
+          </svg>
+          <div id="doors" aria-label="Illustrated room shortcuts" role="group"></div>
         </div>
-      </aside>
-      <main id="main" class="main">
-        <header class="page-top">
-          <span class="eyebrow" id="homeEyebrow">Packing at home</span>
-          <button id="leavingAsheville" class="text-button hidden" type="button">Leaving Asheville? →</button>
-        </header>
-        <section class="hero simple-hero">
-          <h1 id="todayHeading">Pack for <em>Asheville.</em></h1>
-          <p id="heroDescription">A little less to remember. A little less to bring.</p>
-        </section>
+        <div class="guide"><button type="button" id="artNote" aria-controls="directory ridge" aria-expanded="true">Illustrated guide ↑</button><button id="openExtras" type="button"></button></div>
+      </header>
+      <main id="main" class="main" tabindex="-1">
         <nav class="view-tabs" aria-label="What do you need?">
           <button class="tab active" data-view="trip" type="button" aria-pressed="true" id="todayTab">To Asheville <span id="tripTaskCount" class="tab-count">0</span></button>
           <button class="tab" data-view="return" type="button" aria-pressed="false" id="returnTab">To Morganton <span id="returnTaskCount" class="tab-count">0</span></button>
           <button class="tab" data-view="inventory" type="button" aria-pressed="false" id="memoryTab">In Asheville</button>
         </nav>
+        <button id="leavingAsheville" class="text-button hidden" type="button"></button>
         <section id="inventoryView" class="view" aria-label="Inventory">
           <div class="memory-top">
-            <div class="search-bar">
-              <span aria-hidden="true">⌕</span><input id="searchInput" type="search" aria-label="Search in Asheville" placeholder="Search in Asheville…" autocomplete="off">
-            </div>
             <div class="memory-actions"><button id="jumpToAddItem" class="secondary-button" type="button">+ Remember an item</button><button id="memoryPhoto" class="text-button" type="button">Take a photo</button></div>
           </div>
           <div id="roomDetail" class="hidden">
@@ -110,10 +246,10 @@
             <div class="section-heading">
               <div>
                 <p class="eyebrow">
-                  The photos remember for you
+                  Room photos
                 </p>
                 <h2>
-                  A quick look inside.
+                  Around the condo
                 </h2>
               </div>
               <button class="text-button" id="quickPhoto" type="button"><span aria-hidden="true">▧</span> Quick photo</button>
@@ -121,7 +257,7 @@
             <div id="roomGrid" class="room-grid">
             </div>
             <p class="room-help">
-              A closet photo counts. You don’t have to list every little thing.
+              Photograph a closet or shelf to remember what’s inside.
             </p>
           </section>
         </section>
@@ -130,10 +266,31 @@
             <summary id="arrivalSummary"><span id="arrivalCount"></span><span id="arrivalPreview"></span></summary>
             <div id="arrivalList"></div>
           </details>
+          <section class="journey">
+            <div class="trip-title">
+              <h2 id="todayHeading"></h2>
+              <span id="progressText" role="status"></span>
+            </div>
+            <svg viewBox="0 0 420 56" aria-hidden="true" class="drive">
+              <path fill="#d9e4de" d="M0 39l42-11 15 3 48-16 54 20 24-9 34 3 29-15 32 13 15-7 21 6 61-18 45 18v21H0z"/>
+              <path fill="#9cbcb3" d="M0 29l55 17 21-8 48-9 40 13 72-13 37 8 40-2 33-20 27 11 18-7 29 14v15H0z"/>
+              <g fill="#36656a"><use href="#fir" transform="translate(13 9) scale(.32)"/><use href="#fir" transform="translate(29 20) scale(.23)"/><use href="#grove" transform="translate(357 12) scale(.31)"/></g>
+              <path id="routeLine" d="M22 44C82 44 73 29 149 39S227 46 272 38 327 43 398 44" stroke="#637e82" stroke-dasharray="4 6" stroke-width="3" fill="none"/>
+              <use id="miles" href="#routeLine" fill="none" stroke="#155760" stroke-width="4"/>
+              <g fill="#fffaf1" stroke="#1a4859" stroke-width="3"><circle cx="22" cy="44" r="5"/><circle cx="398" cy="44" r="5"/></g>
+              <g id="auto"><g id="car">
+                <path d="M-17-5v-12h20l8 7 7 2v6h-35" fill="#ed7336" stroke="#642f27" stroke-width="1.7"/>
+                <path d="M-14-15h6v5h-6zm8 0h6v5h-6zm8 0h2l5 5H2z" fill="#fff0c9"/>
+                <path d="M-14-18h15" stroke="#253848" stroke-width="2"/><rect x="-12" y="-23" width="12" height="4" rx="1" fill="#194d59"/>
+                <circle cx="-10" r="4" fill="#1b3446"/><circle cx="11" r="4" fill="#1b3446"/><circle cx="-10" r="1.5" fill="#fff"/><circle cx="11" r="1.5" fill="#fff"/>
+              </g></g>
+            </svg>
+            <div class="route-label"><span id="fromTown"></span><span id="toTown"></span></div>
+          </section>
           <form id="taskForm" class="capture-form" tabindex="-1" aria-labelledby="captureLabel">
-            <label id="captureLabel" for="taskText">What needs to go in the car?</label>
+            <label class="sr-only" id="captureLabel" for="taskText">What needs to go in the car?</label>
             <div class="capture-input">
-              <input id="taskText" type="text" placeholder="Coffee, chargers, hiking boots…" required maxlength="500" autocomplete="off" enterkeyhint="done">
+              <input id="taskText" type="text" placeholder="Add a reminder…" required maxlength="500" autocomplete="off" enterkeyhint="done">
               <button id="voiceCapture" class="voice-button" type="button" aria-pressed="false" aria-label="Speak a reminder">Speak</button>
               <button class="primary-button" type="submit">Add</button>
             </div>
@@ -149,7 +306,8 @@
           <div class="packing-tools"><button id="copyChecklist" class="text-button" type="button">Copy list</button><button id="openWeekend" class="text-button" type="button">Use in Smart Packer</button><button id="updateMemory" class="text-button hidden" type="button">Update what’s here →</button></div>
         </section>
         <footer class="page-footer">
-          <span>A home for the things you forget.</span><span id="lastUpdated"></span>
+          <div><span id="syncDot" class="sync-dot local"></span> <span id="syncMode">On this device</span><br><span id="lastUpdated"></span></div>
+          <button id="refreshApp" class="quiet-button" type="button" aria-label="Refresh / update app">↻ Refresh app</button>
         </footer>
       </main>
     </div>
@@ -361,7 +519,7 @@
     <div id="toast" class="toast hidden" role="status">
       <span id="toastText"></span><button id="toastUndo" type="button" class="hidden">Undo<span id="arrivalKeys"> Ctrl/⌘+Z</span></button>
     </div>
-    <script type="module" src="app.js?v=20261215-arrival-focus"></script>
-    <script type="module" src="pwa.js?v=20261215-arrival-focus"></script>
+    <script type="module" src="app.js?v=20261216-ridge"></script>
+    <script type="module" src="pwa.js?v=20261216-ridge"></script>
   </body>
 </html>
